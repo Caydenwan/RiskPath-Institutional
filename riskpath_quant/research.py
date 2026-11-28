@@ -24,6 +24,44 @@ def benchmark_weights(r):
     bond[r.columns.get_loc('TSP_F' if public else 'IEF')]=1
     return {'US equity proxy':eq,'60/40':.6*eq+.4*bond,'Equal weight':np.ones(n)/n}
 
+def allocation_diagnostics(r,p,w,public=False,recipe=None,covariance_override=None):
+    """Sensitivity to joint six-month circular blocks, not a forecast CI."""
+    selection=p.get('lookback','auto'); w=np.asarray(w,float)
+    n=window_plan(len(r),selection)[0][-1]
+    _,s=moments(r.to_numpy(),selection)
+    if covariance_override is not None:s=np.asarray(covariance_override,float)
+    variance=float(w@s@w)
+    risk=w*(s@w)/variance if variance>1e-14 else np.zeros(len(w))
+    result=dict(asset_risk=risk.tolist(),effective_holdings=float(1/(w@w)),
+                annual_vol=float(np.sqrt(max(variance,0))),observations=n,
+                requested=48,block=6,low=None,high=None,median=None,successful=0,
+                fixed_recipe=bool((recipe is not None and recipe[0] is None) or (recipe is None and p.get('profile')!='personal' and p.get('method')=='policy')))
+    if p.get('profile')!='personal' and p.get('method')=='surplus':
+        result['reason']='Liability-aware stability requires joint asset and liability resampling.';return result
+    rng=np.random.default_rng(20261128); draws=[]
+    cash=np.eye(len(w))[0]
+    x=r.iloc[-n:]
+    for _ in range(result['requested']):
+        ids=(rng.integers(0,n,size=int(np.ceil(n/6)))[:,None]+np.arange(6))%n
+        sample=x.iloc[ids.ravel()[:n]].copy(); sample.index=x.index
+        try:
+            if recipe is not None and recipe[0] is None: target=cash
+            elif p.get('profile')=='personal':
+                score,years,mix=(recipe[0],30,recipe[1]) if recipe is not None else (float(p['risk_score']),int(p['years']),1.)
+                target=(public_allocate(sample,score,years,selection) if public else personal_allocate(sample,score,years,selection))[0]
+                target=mix*target+(1-mix)*cash
+            else: target=allocate(sample,p['mandate'],p['method'],estimation=selection)
+            if np.isfinite(target).all() and abs(target.sum()-1)<1e-6:draws.append(target)
+        except (RuntimeError,ValueError):continue
+    result['successful']=len(draws)
+    result['conditional_recipe']=recipe is not None
+    if len(draws)>=24:
+        lo,med,hi=np.percentile(np.asarray(draws),[10,50,90],axis=0)
+        result.update(low=lo.tolist(),median=med.tolist(),high=hi.tolist(),
+                      median_reallocation=float(np.median(np.abs(np.asarray(draws)-w).sum(axis=1)/2)))
+    else:result['reason']='Too few resampled optimizations converged; no range reported.'
+    return result
+
 def frontier(r,p,w,public=False):
     avg,s=moments(r.to_numpy(),p.get('lookback','auto'))
     if public:
@@ -61,7 +99,8 @@ def validation(r,p,public=False):
     # All strategies are measured from the same month, with the same costs and rebalance dates.
     start=max(eligible)
     cash=r.iloc[start:,0].to_numpy()
-    methods={**{str(k)+' mo':str(k) for k in eligible},'Adaptive':'auto'}
+    methods={**{str(k)+' mo':str(k) for k in eligible},'Adaptive robust':'auto'} if p.get('profile')=='personal' else {**{str(k)+' mo':str(k) for k in eligible},'Adaptive':'auto'}
+    if p.get('profile')=='personal':methods['Adaptive baseline']='auto'
     benchmarks=benchmark_weights(r); rows=[]; navs=[]
     for name,sel in [*methods.items(),*[(k,None) for k in benchmarks]]:
         w=np.zeros(r.shape[1]); nets=[]; turns=[]
@@ -70,8 +109,11 @@ def validation(r,p,public=False):
             if (i-start)%3==0:
                 train=r.iloc[:i]
                 if sel is None:target=benchmarks[name]
-                elif public:target=public_allocate(train,float(p['risk_score']),int(p['years']),selection=sel)[0]
-                elif p.get('profile')=='personal':target=personal_allocate(train,float(p['risk_score']),int(p['years']),estimation=sel)[0]
+                elif public or p.get('profile')=='personal':
+                    baseline=name=='Adaptive baseline'
+                    kwargs=dict(robust_strength=0. if baseline else 1.,prior=None if i==start or baseline else w,turnover_penalty=0. if baseline else 4*cost)
+                    allocator=public_allocate if public else personal_allocate
+                    target=allocator(train,float(p['risk_score']),int(p['years']),sel,**kwargs)[0]
                 else:target=allocate(train,p['mandate'],p['method'],estimation=sel)
                 t=float(np.abs(target-w).sum());w=target.copy()
             realized=r.iloc[i].to_numpy();gross=float(w@realized)
@@ -82,11 +124,11 @@ def validation(r,p,public=False):
         navs.append(np.r_[1.,np.cumprod(1+np.asarray(nets))].tolist())
     return dict(rows=rows,navs=navs,dates=['Start',*[str(d.date()) for d in r.index[start:]]],months=n-start,first=str(r.index[start].date()),last=str(r.index[-1].date()),windows=eligible,excluded=[k for k in (36,60,120,240) if k not in eligible])
 
-def diagnostics(r,p,w,public=False):
+def diagnostics(r,p,w,public=False,covariance_override=None):
     opts=forecast_options(p,r,w,public)
     scenario=p.get('scenario','baseline')
     f=forecast_paths(**opts,scenario=scenario)
-    result={'forecast':f,'frontier':frontier(r,p,w,public)}
+    result={'forecast':f,'frontier':frontier(r,p,w,public),'allocation_quality':allocation_diagnostics(r,p,w,public,covariance_override=covariance_override)}
     if p.get('validate_model'):
         if p.get('profile')!='personal' and p.get('method')=='surplus':result['validation']={'rows':[],'reason':'Liability-aware validation requires aligned liability history.'}
         else:result['validation']=validation(r,p,public)

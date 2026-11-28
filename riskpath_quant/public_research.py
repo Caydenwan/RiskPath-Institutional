@@ -2,8 +2,8 @@
 import numpy as np
 import pandas as pd
 from scipy.optimize import minimize
-from estimation import moments, estimate_meta
-from personal import preference
+from estimation import moments, estimate_meta, window_plan
+from personal import preference, robust_terms
 from engine import validate
 from forecast import forecast_paths
 from crisis import LOG_SHIFT, LOAD
@@ -24,15 +24,16 @@ def public_shock(x,state,rng):
     out[active]=np.expm1(np.clip(np.log1p(x[active])+shift+load*common[:,None],-8,3))
     return out
 
-def public_allocate(r,score,years,selection='auto'):
+def public_allocate(r,score,years,selection='auto',robust_strength=1.,prior=None,turnover_penalty=0.):
     validate(r)
     if list(r.columns)!=ASSETS: raise ValueError('Invalid TSP fund columns')
     eff,lam=preference(score,years)
     mu,s=moments(r.to_numpy(),selection)
     # Shrink equity means toward the equally weighted equity group mean.
     mu[2:]=.25*mu[2:]+.75*mu[2:].mean()
-    def fun(w): return 100*(.5*lam*(w@s@w)-mu@w)
-    def jac(w): return 100*(lam*(s@w)-mu)
+    n=window_plan(len(r),selection)[0][-1]
+    def fun(w): return 100*(.5*lam*(w@s@w)-mu@w+robust_terms(w,s,n,robust_strength,prior,turnover_penalty)[0])
+    def jac(w): return 100*(lam*(s@w)-mu+robust_terms(w,s,n,robust_strength,prior,turnover_penalty)[1])
     sol=minimize(fun,np.array([1.,0,0,0,0]),jac=jac,method='SLSQP',
       bounds=list(zip(np.zeros(5),CAPS)),constraints=[
         {'type':'eq','fun':lambda w:w.sum()-1,'jac':lambda w:np.ones(5)},
@@ -41,7 +42,7 @@ def public_allocate(r,score,years,selection='auto'):
     if not sol.success or abs(sol.x.sum()-1)>1e-7 or min(sol.x)<-1e-8 or np.any(sol.x>CAPS+1e-7) or sol.x[2:].sum()>.8000001: raise RuntimeError('Public optimizer failed: '+str(sol.message))
     w=np.maximum(sol.x,0); w/=w.sum()
     risk=w*(s@w)/(w@s@w)
-    pref={'score':float(score),'effective_score':eff,'lambda':lam,'horizon_cap':{1:30,3:50,5:70,10:100,15:100,20:100,30:100}[years],'estimated_volatility':float(np.sqrt(w@s@w)),'estimated_return':float(w@mu)}
+    pref={'score':float(score),'effective_score':eff,'lambda':lam,'horizon_cap':{1:30,3:50,5:70,10:100,15:100,20:100,30:100}[years],'estimated_volatility':float(np.sqrt(w@s@w)),'estimated_return':float(w@mu),'mean_uncertainty_penalty':robust_terms(w,s,n,robust_strength)[0]}
     return w,pref,G@risk
 
 def calculate_public(r,p):

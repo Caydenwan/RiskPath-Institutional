@@ -27,9 +27,9 @@ def bound(k,n,upper):
     radius=Z*np.sqrt(p*(1-p)/n+Z*Z/(4*n*n))/(1+Z*Z/n)
     return np.clip(center+radius if upper else center-radius,0,1)
 
-def candidates(r,public,selection):
+def candidates(r,public,selection,with_specs=False):
     cash=np.zeros(r.shape[1]);cash[0]=1.
-    out=[cash]
+    out=[cash];recipes=[(None,0.)]
     failures=0
     for score in range(0,101,10):
         try:
@@ -37,9 +37,9 @@ def candidates(r,public,selection):
         except RuntimeError:
             failures+=1;continue
         # Also evaluate cash blends of each candidate, preserving long-only caps.
-        for v in (w,.5*w+.5*cash):
-            if not any(np.max(np.abs(v-z))<1e-4 for z in out):out.append(v)
-    return np.asarray(out),failures
+        for v,mix in ((w,1.),(.5*w+.5*cash,.5)):
+            if not any(np.max(np.abs(v-z))<1e-4 for z in out):out.append(v);recipes.append((score,mix))
+    return (np.asarray(out),failures,recipes) if with_specs else (np.asarray(out),failures)
 
 def sample(r,weights,selection,paths,seed,cost,scenario,public,max_years):
     x=r.to_numpy();windows,probs=window_plan(len(x),selection)
@@ -88,7 +88,7 @@ def calculate_goal(r,p,public=False):
         raise ValueError('Check goal, contribution, horizon and risk constraints')
     if p['source']!='synthetic' and r.index[-1].to_period('M')>=pd.Timestamp(p['as_of']).to_period('M'):
         raise ValueError('Use only completed historical months')
-    w,failed=candidates(r,public,selection)
+    w,failed,recipes=candidates(r,public,selection,True)
     # Search and confirmation streams are independent; neither is fresh market evidence.
     train=sample(r,w,selection,SCREEN,4201,cost,scenario,public,MAX_YEARS)
     check=sample(r,w,selection,CHECK,9371,cost,scenario,public,MAX_YEARS)
@@ -154,5 +154,6 @@ def calculate_goal(r,p,public=False):
         selected=w[current['candidate']]
         _,cov=moments(r.to_numpy(),selection)
         risk=mat@(selected*(cov@selected)/(selected@cov@selected))
-        result.update(weights=(mat@selected).tolist(),assetWeights=selected.tolist(),risk=risk.tolist())
+        from research import allocation_diagnostics
+        result.update(weights=(mat@selected).tolist(),assetWeights=selected.tolist(),risk=risk.tolist(),allocation_quality=allocation_diagnostics(r,p,selected,public,recipes[current['candidate']]))
     return result
