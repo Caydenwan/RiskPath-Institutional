@@ -30,6 +30,16 @@ button.primary { background:#176b92; }
 .forecast-kpi .value,.forecast-kpi:nth-child(2) .value { margin:9px 0 4px; font-size:clamp(25px,3vw,34px); line-height:1.13; color:#17374a; }
 .forecast-kpi:nth-child(3) .value { font-size:clamp(19px,2.3vw,29px); }
 .forecast-kpi .kpi-foot { padding-top:9px; margin-top:8px; gap:4px; }
+.forecast-kpi.tone-blue { --kpi-ink:#175d9a; --kpi-wash:#eaf4ff; --kpi-border:#cfe3f8; }
+.forecast-kpi.tone-positive { --kpi-ink:#17694a; --kpi-wash:#eaf7ef; --kpi-border:#cfe9d9; }
+.forecast-kpi.tone-negative { --kpi-ink:#a3333d; --kpi-wash:#fff0f1; --kpi-border:#f4d2d6; }
+.forecast-kpi.tone-purple { --kpi-ink:#6346a0; --kpi-wash:#f2edff; --kpi-border:#e4d8fa; }
+.forecast-kpi.tone-amber { --kpi-ink:#966016; --kpi-wash:#fff5e5; --kpi-border:#f5e1bf; }
+.forecast-kpi.tone-neutral { --kpi-ink:#485b6b; --kpi-wash:#f0f4f6; --kpi-border:#e0e8ed; }
+.forecast-kpi { background:linear-gradient(135deg,var(--kpi-wash,#f0f4f6),#fff 125%); border-color:var(--kpi-border,#e0e8ed); }
+.forecast-kpi .value,.forecast-kpi:nth-child(2) .value,.forecast-kpi .kpi-icon { color:var(--kpi-ink,#17374a); }
+.forecast-kpi .kpi-heading { color:var(--kpi-ink,#485b6b); }
+.forecast-kpi .kpi-icon { background:#ffffffac; }
 .rp-data-line { display:flex; flex-wrap:wrap; align-items:center; gap:5px; font-size:11px; color:#537083; margin:16px 3px 9px; }
 .rp-data-line span:last-child { color:#698092; }
 .rp-source-dot { display:inline-block; width:7px; height:7px; border-radius:50%; background:#2d7c73; margin-right:3px; }
@@ -61,6 +71,27 @@ button.primary { background:#176b92; }
 .rp-interval i { position:absolute; top:0; bottom:0; background:#8bb9c9; border-radius:4px; }
 .rp-interval b { position:absolute; top:-3px; height:14px; width:2px; background:#176b92; transform:translateX(-1px); }
 .rp-method-note { background:#f3f6f8; border-radius:8px; padding:10px 12px; font-size:11px; color:#5b7180; line-height:1.5; margin-top:14px; }
+.rp-stability-summary { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin-bottom:17px; }
+.rp-stability-summary>div { background:#eef5f8; padding:15px; border-radius:10px; }
+.rp-stability-summary>div:only-child { grid-column:1/-1; }
+.rp-stability-summary span { display:block; color:#526b7a; font-size:12px; font-weight:550; }
+.rp-stability-summary strong { display:block; color:#176b92; font-size:26px; margin-top:4px; font-variant-numeric:tabular-nums; }
+.rp-stability-summary p { margin:5px 0 0; font-size:12px; color:#506777; line-height:1.45; }
+.rp-stability-explain { font-size:12px; color:#506777; line-height:1.5; margin:12px 0; }
+.rp-stable-list { display:grid; gap:0; }
+.rp-stable-row { border-top:1px solid #e7edf1; display:grid; grid-template-columns:minmax(90px,1fr) minmax(180px,2.4fr) minmax(90px,.8fr); gap:14px; align-items:center; padding:15px 0; }
+.rp-asset-label strong { display:block; color:#1c4258; font-size:14px; }
+.rp-asset-label small { display:block; color:#6c8190; font-size:11px; line-height:1.35; margin-top:4px; overflow-wrap:anywhere; }
+.rp-weight-line { display:flex; flex-wrap:wrap; justify-content:space-between; gap:6px; font-size:10px; color:#617786; margin-bottom:9px; }
+.rp-weight-line b { color:#173e55; font-size:12px; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.rp-stable-row .rp-interval { height:12px; background:#eaf0f3; }
+.rp-stable-row .rp-interval i { background:#9cc9db; }
+.rp-stable-row .rp-interval b { height:19px; width:3px; border-radius:2px; top:-3px; background:#164a67; }
+.rp-range-scale { display:flex; justify-content:space-between; margin-top:5px; font-size:10px; color:#7a8b97; }
+.rp-risk-share { text-align:right; }
+.rp-risk-share span { display:block; color:#68808f; font-size:10px; }
+.rp-risk-share strong { display:block; font-size:17px; color:#264f64; font-variant-numeric:tabular-nums; margin-top:4px; }
+@media(max-width:580px){.rp-stability-summary{grid-template-columns:1fr}.rp-stable-row{grid-template-columns:1fr 1fr;gap:12px}.rp-asset-range{grid-column:1/-1;grid-row:2}.rp-risk-share{grid-column:2;grid-row:1}}
 .rp-action { background:#176b92; color:white; padding:10px 15px; }
 .gp-hero { border-radius:14px; border:1px solid #e1e7ec; box-shadow:none; }
 .gp-verdict { letter-spacing:-.035em; }
