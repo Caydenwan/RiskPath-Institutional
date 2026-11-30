@@ -56,7 +56,7 @@ def estimate_meta(n,selection='auto',returns=None):
     return result
 
 
-def black_litterman(sample, cov, reference, cash=0, risk_aversion=2.5, tau=0.05):
+def black_litterman(sample, cov, reference, cash=0, risk_aversion=2.5, tau=0.05, view_weight=1.0):
     """Annual expected returns: equilibrium prior, updated by the sample's own excess means.
 
     Why: raw trailing means are very noisy, and mean-variance optimizers amplify that
@@ -81,7 +81,7 @@ def black_litterman(sample, cov, reference, cash=0, risk_aversion=2.5, tau=0.05)
 
     excess = x - x[:, [cash]]
     views = 12 * excess.mean(axis=0)
-    view_var = np.maximum(144 * excess.var(axis=0, ddof=1) / n, 1e-10)
+    view_var = np.maximum(144 * excess.var(axis=0, ddof=1) / n, 1e-10) / view_weight   # <1 trusts views less
 
     prior = risk_aversion * cov @ w_ref
     prior = prior - prior[cash]                      # excess over cash; cash itself is zero

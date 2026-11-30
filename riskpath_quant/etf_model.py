@@ -1,0 +1,80 @@
+"""The 28-ETF allocation model used by the website.
+
+Three layers, each easy to explain:
+
+1. Expected returns: Black-Litterman. The prior is the illustrative pension policy mix
+   (personal_reference); the views are each ETF's own trailing excess return, trusted in
+   proportion to how much history backs them.
+2. A guard rail per risk level: each level has a reference split across the seven sleeves,
+   blended from a defensive mix (level 0) to a growth mix (level 100). The optimizer may move
+   each sleeve up to BAND (10 points) away from it. So a cautious investor always owns mostly
+   bonds and cash, and an aggressive one mostly stocks, whatever the recent past looked like.
+3. Position limits: broad core funds up to 30%, narrow satellite funds (one sector, one
+   strategy, one commodity, the dollar) up to 10%, cash unlimited.
+
+Inside those limits the mix maximizes expected return minus a risk penalty that grows as
+the risk level falls (mean-variance).
+"""
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+from scipy.optimize import minimize
+
+from estimation import black_litterman, moments, window_plan
+from institutional import ASSETS, GROUPS, G
+from personal import personal_reference, preference
+
+SLEEVE_NAMES = list(GROUPS)
+DEFENSIVE = {'cash': .25, 'rates': .55, 'credit': .10, 'real': .05, 'diversifiers': .05}
+GROWTH = {'equity': .85, 'real': .07, 'listed_private': .05, 'diversifiers': .03}
+BAND = 0.10
+CORE = {'VTI', 'VEA', 'SHY', 'IEF', 'TIP', 'BNDX', 'LQD'}
+CORE_CAP, SATELLITE_CAP = 0.30, 0.10
+CAPS = np.array([1. if a == 'BIL' else CORE_CAP if a in CORE else SATELLITE_CAP for a in ASSETS])
+
+
+def sleeve_reference(level: float) -> np.ndarray:
+    a = float(level) / 100
+    return np.array([(1 - a) * DEFENSIVE.get(g, 0) + a * GROWTH.get(g, 0) for g in SLEEVE_NAMES])
+
+
+def sleeve_bounds(level: float) -> tuple[np.ndarray, np.ndarray]:
+    ref = sleeve_reference(level)
+    return np.clip(ref - BAND, 0, 1), np.clip(ref + BAND, 0, 1)
+
+
+def expected_returns(r: pd.DataFrame, view_weight: float = 1.0):
+    """Black-Litterman returns and the shrunk covariance. view_weight < 1 trusts history less."""
+    x = r.to_numpy()
+    s = moments(x, 'auto')[1]
+    n = window_plan(len(x), 'auto')[0][-1]
+    mu = black_litterman(x[-n:], s, personal_reference(), cash=ASSETS.index('BIL'), view_weight=view_weight)
+    return mu, s
+
+
+def allocate(r: pd.DataFrame, level: float, view_weight: float = 1.0, mu=None, s=None) -> np.ndarray:
+    if list(r.columns) != ASSETS:
+        raise ValueError('Need the 28 ETFs in order')
+    if mu is None:
+        mu, s = expected_returns(r, view_weight)
+    _, lam = preference(level, 30)
+    lo, hi = sleeve_bounds(level)
+    ref = sleeve_reference(level)
+    w0 = G.T @ (ref / G.sum(axis=1))
+    w0 = np.minimum(w0, CAPS)
+    w0 = w0 / w0.sum()
+    sol = minimize(lambda w: 100 * (.5 * lam * w @ s @ w - mu @ w), w0,
+                   jac=lambda w: 100 * (lam * s @ w - mu), method='SLSQP',
+                   bounds=list(zip(np.zeros(len(ASSETS)), CAPS)),
+                   constraints=[{'type': 'eq', 'fun': lambda w: w.sum() - 1, 'jac': lambda w: np.ones(len(w))},
+                                {'type': 'ineq', 'fun': lambda w: hi - G @ w, 'jac': lambda w: -G},
+                                {'type': 'ineq', 'fun': lambda w: G @ w - lo, 'jac': lambda w: G}],
+                   options={'ftol': 1e-11, 'maxiter': 1000})
+    w = sol.x
+    tol = 1e-6
+    if not sol.success or abs(w.sum() - 1) > tol or np.any(w < -tol) or np.any(w > CAPS + tol) \
+            or np.any(G @ w > hi + tol) or np.any(G @ w < lo - tol):
+        raise RuntimeError(f'Allocation failed at level {level}: {sol.message}')
+    w = np.maximum(w, 0)
+    return w / w.sum()
