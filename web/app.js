@@ -10,7 +10,7 @@ const SLEEVE_COLORS = {cash: '#8e8e93', equity: '#257de0', rates: '#00b894', cre
   diversifiers: '#6a4ce2', listed_private: '#ee7fac'};
 const BENCH_COLOR = '#9a9aa0';
 const MODEL_COLOR = '#257de0';
-const LEVEL_NAMES = {0: 'Capital preservation', 10: 'Very cautious', 20: 'Very cautious', 30: 'Cautious', 40: 'Cautious',
+const LEVEL_NAMES = {0: 'Most cautious', 10: 'Very cautious', 20: 'Very cautious', 30: 'Cautious', 40: 'Cautious',
   50: 'Balanced', 60: 'Growth', 70: 'Growth', 80: 'Aggressive', 90: 'Aggressive', 100: 'Most aggressive'};
 const FALL_LIMIT_CHANCE = 0.10;     // a plan is "within your limit" if a bigger fall has at most a 10% chance
 
@@ -288,7 +288,7 @@ function renderOverview() {
       <div class="card"><span class="step">2</span><h3>Careful return estimates</h3><p>Past returns are noisy, so the model uses what a
         well-diversified investor must expect given each fund's risk (Black-Litterman equilibrium), not recent winners.
         We tested how much to trust each fund's own history: not at all worked best out of sample.</p></div>
-      <div class="card"><span class="step">3</span><h3>A mix for each risk level</h3><p>Eleven risk levels from 0 (capital preservation) to 100.
+      <div class="card"><span class="step">3</span><h3>A mix for each risk level</h3><p>Eleven risk levels from 0 (most cautious) to 100 (most growth).
         Each has guard rails for stocks, bonds and the other sleeves, and position limits, so the mix stays sensible. Inside them the model
         balances return and risk.</p></div>
       <div class="card"><span class="step">4</span><h3>500 possible futures</h3><p>Each future strings together 6-month stretches of real history,
@@ -547,7 +547,7 @@ function methodHtml() {
 }
 
 // ---------------------------------------------------------------- Plan
-const plan = {initial: 25000, monthly: 500, years: 15, goal: 250000, inflation: 2.5, maxfall: 25, confidence: 80, pick: 'auto'};
+const plan = {initial: 50000, monthly: 1000, years: 20, goal: 280000, inflation: 2.5, maxfall: 30, confidence: 80, pick: 'auto'};
 function readPlanUrl() {
   const q = new URLSearchParams(location.search);
   for (const k of Object.keys(plan)) if (q.has(k)) plan[k] = k === 'pick' ? q.get(k) : Number(q.get(k));
@@ -589,7 +589,7 @@ function choose(rows, p) {
   const ok = rows.filter(r => r.fallRisk <= FALL_LIMIT_CHANCE);
   const meets = ok.filter(r => r.success >= p.confidence / 100);
   if (meets.length) return {level: meets[0].level, why: 'meets'};
-  if (ok.length) return {level: ok.reduce((a, b) => b.success > a.success + 1e-9 ? b : a).level, why: 'best'};
+  if (ok.length) return {level: ok.reduce((a, b) => b.success > a.success + 1e-9 || (Math.abs(b.success - a.success) <= 1e-9 && b.median > a.median) ? b : a).level, why: 'best'};
   return {level: 0, why: 'none'};
 }
 function successAt(level, years, initial, monthly, target) {
@@ -678,7 +678,7 @@ function updatePlan() {
 
   const levels = rows.map(r => r.level);
   draw('levels', {
-    grid: {left: 8, right: 16, top: 30, bottom: 8, containLabel: true},
+    grid: {left: 8, right: 16, top: 30, bottom: 26, containLabel: true},
     legend: {top: 0, left: 0, textStyle: {color: '#6e6e73'}},
     tooltip: {...TIP, trigger: 'axis', axisPointer: {type: 'shadow'}, formatter: ps => {
       const r = rows[ps[0].dataIndex];
@@ -698,7 +698,7 @@ function updatePlan() {
   const top = Math.max(1000, Math.ceil(Math.max(p.monthly * 2.5, 500) / 100) * 100), xs = Array.from({length: 21}, (_, i) => Math.round(top * i / 20));
   const horizons = [...new Set([Math.max(1, p.years - 5), p.years, Math.min(30, p.years + 5)])];
   draw('whatif', {
-    grid: {left: 8, right: 16, top: 30, bottom: 8, containLabel: true},
+    grid: {left: 8, right: 16, top: 30, bottom: 26, containLabel: true},
     legend: {top: 0, left: 0, textStyle: {color: '#6e6e73'}},
     tooltip: {...TIP, trigger: 'axis', valueFormatter: v => chance(v), axisPointer: {type: 'line'}},
     xAxis: {type: 'category', data: xs.map(x => usd(x)), name: 'Monthly saving', nameLocation: 'middle', nameGap: 28, boundaryGap: false, ...AXIS},
