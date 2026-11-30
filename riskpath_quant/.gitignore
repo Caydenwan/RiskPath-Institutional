@@ -6,3 +6,4 @@ external_results/
 __pycache__/
 .pytest_cache/
 .venv/
+private_data/
