@@ -11,10 +11,12 @@ async function boot() {
   const files = await (await fetch('./py/manifest.json')).json();
   for (const name of files) py.FS.writeFile('/home/pyodide/' + name, await (await fetch('./py/' + name)).text());
   py.FS.writeFile('/home/pyodide/returns.csv', await (await fetch('./public-long-history-returns.csv')).text());
+  py.FS.writeFile('/home/pyodide/phases.csv', await (await fetch('./public-economic-phases.csv')).text());
   await py.runPythonAsync([
     'import json, pandas as pd',
     'from web_api import plan',
     "R = pd.read_csv('returns.csv', index_col=0, parse_dates=True)",
+    "P = pd.read_csv('phases.csv', index_col=0, parse_dates=True)",
   ].join('\n'));
   return py;
 }
@@ -28,7 +30,7 @@ self.onmessage = async event => {
     const py = await ready;
     postMessage({status: 'loading', message: 'Calculating…'});
     py.globals.set('payload', JSON.stringify(event.data.inputs));
-    const out = await py.runPythonAsync('json.dumps(plan(R, json.loads(payload)), allow_nan=False)');
+    const out = await py.runPythonAsync('json.dumps(plan(R, json.loads(payload), P), allow_nan=False)');
     postMessage({status: 'done', result: JSON.parse(out)});
   } catch (err) {
     ready = null;

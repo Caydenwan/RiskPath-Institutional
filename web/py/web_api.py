@@ -13,6 +13,7 @@ from estimation import window_plan
 from forecast import forecast_paths
 from goal_planner import calculate_goal
 from public_research import ASSETS
+from scenarios import scenario_table
 
 PLAN_DEFAULTS = dict(initial=100000, contribution=500, years=10, goal=250000, inflation=2.5, max_drawdown=20,
                      risk_limit=10, confidence=80, cost=15)
@@ -36,8 +37,8 @@ def _summary(c: dict) -> dict:
     return out
 
 
-def plan(r: pd.DataFrame, inputs: dict) -> dict:
-    """Run the goal planner and the wealth range for the selected mix."""
+def plan(r: pd.DataFrame, inputs: dict, phases: pd.DataFrame | None = None) -> dict:
+    """Goal planner, wealth range for the selected mix, what-if grid and economic-phase scenarios."""
     p = {**PLAN_DEFAULTS, **{k: v for k, v in inputs.items() if v is not None}}
     years = int(p['years'])
     if not 1 <= years <= 30:
@@ -54,8 +55,16 @@ def plan(r: pd.DataFrame, inputs: dict) -> dict:
                        goal=float(p['goal']), inflation=float(p['inflation']) / 100)
     yearly = slice(None, 12 * years + 1, 12)
     lo, mid, hi = (np.asarray(q)[yearly] for q in f['wealth_quantiles'])
+    grid = {'years': [int(h) for h in g['horizons']], 'monthly': [float(m) for m in g['amounts']],
+            'success': [[round(float(c['success']), 4) for c in row] for row in g['grid']],
+            'risk_ok': [[bool(c['risk_ok']) for c in row] for row in g['grid']]}
+    scenarios = None if phases is None else scenario_table(
+        r, phases, weights, float(p['initial']), float(p['contribution']), years, goal=float(g['current']['target']),
+        max_drawdown=float(p['max_drawdown']) / 100, cost_bps=float(p['cost']))
     return {
         'inputs': p,
+        'grid': grid,
+        'scenarios': scenarios,
         'as_of': as_of,
         'target_nominal': float(g['current']['target']),
         'current': _summary(g['current']),

@@ -51,7 +51,15 @@ SOURCES = {
     'DGS5': 'https://fred.stlouisfed.org/graph/fredgraph.csv?id=DGS5',
     'DGS7': 'https://fred.stlouisfed.org/graph/fredgraph.csv?id=DGS7',
     'DGS10': 'https://fred.stlouisfed.org/graph/fredgraph.csv?id=DGS10',
+    'USREC': 'https://fred.stlouisfed.org/graph/fredgraph.csv?id=USREC',        # NBER recession months
+    'CPIAUCSL': 'https://fred.stlouisfed.org/graph/fredgraph.csv?id=CPIAUCSL',  # consumer prices
+    'FEDFUNDS': 'https://fred.stlouisfed.org/graph/fredgraph.csv?id=FEDFUNDS',  # Fed funds rate
 }
+
+# Economic phases (a month can be in several). Thresholds are simple, round and fixed in advance.
+HIGH_INFLATION = 0.04      # CPI up at least 4% over the past 12 months
+RATE_MOVE = 0.01           # Fed funds up (down) at least 1 percentage point over 12 months
+BEAR_MARKET = -0.20        # US stocks (C Fund) at least 20% below their previous high
 
 F_FUND_MATURITY = 7.0     # years; Aggregate index duration is roughly 6
 S_FUND_MID_WEIGHT = 0.5   # fixed a priori, not fitted to the overlap period
@@ -144,6 +152,36 @@ def par_bond_returns(month_end_yield: pd.Series, maturity: float) -> pd.Series:
     price = par_bond_price(y_prev.to_numpy(), month_end_yield.to_numpy(), maturity - 1 / 12)
     returns = pd.Series(price - 1 + y_prev.to_numpy() / 12, index=month_end_yield.index)
     return returns.dropna()
+
+
+def parse_fred_monthly(text: str) -> pd.Series:
+    """Monthly FRED series (values as published, not divided by 100), indexed at month end."""
+    frame = pd.read_csv(io.StringIO(text))
+    values = pd.to_numeric(frame[frame.columns[1]], errors='coerce')
+    index = pd.to_datetime(frame[frame.columns[0]]) + pd.offsets.MonthEnd(0)
+    return pd.Series(values.to_numpy(), index=index, name=frame.columns[1]).dropna()
+
+
+def economic_phases(usrec: pd.Series, cpi: pd.Series, fedfunds: pd.Series, stocks: pd.Series) -> pd.DataFrame:
+    """One row per month, one True/False column per phase.
+
+    stocks: monthly US stock returns (C Fund series), used for the bear-market flag.
+    NBER recession dates are decided after the fact; they describe history, they are not signals.
+    """
+    idx = stocks.index
+    inflation = (cpi / cpi.shift(12) - 1).reindex(idx)
+    rate_change = ((fedfunds - fedfunds.shift(12)) / 100).reindex(idx)
+    nav = (1 + stocks).cumprod()
+    out = pd.DataFrame(index=idx)
+    out['recession'] = usrec.reindex(idx).fillna(0).astype(int) == 1
+    out['expansion'] = ~out['recession']
+    out['high_inflation'] = inflation >= HIGH_INFLATION
+    out['rising_rates'] = rate_change >= RATE_MOVE
+    out['falling_rates'] = rate_change <= -RATE_MOVE
+    out['bear_market'] = nav / nav.cummax() - 1 <= BEAR_MARKET
+    out['inflation_yoy'] = inflation.round(4)
+    out['fedfunds_change_12m'] = rate_change.round(4)
+    return out
 
 
 def g_fund_proxy(y5: pd.Series, y10: pd.Series) -> pd.Series:
@@ -241,6 +279,11 @@ def main() -> None:
 
     spliced.to_csv(data_dir / 'long_history_returns.csv', float_format='%.6f', index_label='date', date_format='%Y-%m-%d')
     spliced[FUNDS].to_csv(ROOT / 'web' / 'public-long-history-returns.csv', float_format='%.6f', index_label='date', date_format='%Y-%m-%d')
+    texts = raw_to_text(raw_bytes)
+    phases = economic_phases(parse_fred_monthly(texts['USREC']), parse_fred_monthly(texts['CPIAUCSL']),
+                             parse_fred_monthly(texts['FEDFUNDS']), spliced['TSP_C'])
+    phases.to_csv(data_dir / 'economic_phases.csv', index_label='date', date_format='%Y-%m-%d')
+    phases.to_csv(ROOT / 'web' / 'public-economic-phases.csv', index_label='date', date_format='%Y-%m-%d')
     validation.to_csv(out_dir / 'proxy_validation.csv', index=False, float_format='%.4f')
 
     provenance = {
@@ -257,6 +300,12 @@ def main() -> None:
             'TSP_S': f'{S_FUND_MID_WEIGHT:g} x Ken French ME Med 40 + {1 - S_FUND_MID_WEIGHT:g} x ME Lo 30, value weighted',
             'TSP_I': 'Ken French Developed ex US Mkt-RF + RF (USD)',
             'TBILL': 'Ken French RF (one-month Treasury bill)',
+        },
+        'phases': {
+            'recession': 'FRED USREC = 1 (NBER-dated recession month)',
+            'high_inflation': f'CPI (FRED CPIAUCSL) up at least {HIGH_INFLATION:.0%} over 12 months',
+            'rising_rates / falling_rates': f'Fed funds (FRED FEDFUNDS) up / down at least {RATE_MOVE * 100:.0f} point over 12 months',
+            'bear_market': f'C Fund series at least {-BEAR_MARKET:.0%} below its previous high',
         },
     }
     (data_dir / 'long_history_provenance.json').write_text(json.dumps(provenance, indent=2) + '\n')

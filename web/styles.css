@@ -72,6 +72,25 @@ svg.chart { width: 100%; height: auto; display: block; }
 .chart-key { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--muted); margin-top: 6px; }
 .chart-key i { display: inline-block; width: 16px; height: 3px; border-radius: 3px; margin-right: 6px; vertical-align: 3px; }
 
+/* Heatmaps */
+table.heat { border-collapse: separate; border-spacing: 4px; width: 100%; font-size: 13px; }
+table.heat th { font-weight: 500; color: var(--muted); font-size: 12px; text-align: center; padding: 4px; }
+table.heat th small { display: block; font-size: 10.5px; color: #a1a1a6; }
+table.heat tr > th:first-child { text-align: left; color: var(--ink); white-space: nowrap; }
+table.heat tr.mixrow > th:first-child { font-weight: 700; }
+.hcell { text-align: center; padding: 10px 6px; border-radius: 8px; font-variant-numeric: tabular-nums; font-weight: 600; min-width: 64px; }
+[data-try] { cursor: pointer; }
+[data-try]:hover { outline: 2px solid var(--blue); }
+[data-here] { outline: 2px solid var(--ink); }
+.segs { display: inline-flex; gap: 4px; background: #e9e9ed; padding: 4px; border-radius: 11px; margin-bottom: 10px; flex-wrap: wrap; }
+.seg { border: 0; background: transparent; padding: 7px 12px; border-radius: 8px; font-size: 13px; font-weight: 600; color: var(--muted); cursor: pointer; }
+.seg.on { background: #fff; color: var(--blue); box-shadow: 0 1px 4px #00000012; }
+.fund-row { display: grid; grid-template-columns: 1.1fr 1.6fr 1.3fr; gap: 18px; padding: 14px 0; border-bottom: 1px solid #eee; }
+.fund-row p { margin: 0; font-size: 13.5px; }
+.fund-row .tag { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.table td.left, .table th.left { text-align: left; }
+.table td:first-child { white-space: nowrap; }
+
 /* Plan form */
 .sentence { font-size: clamp(18px, 2.2vw, 22px); line-height: 2.1; color: var(--ink); letter-spacing: -.01em; }
 .sentence input, .sentence select { font-size: inherit; border: 0; border-bottom: 2px solid var(--blue); background: #eef5ff; color: var(--blue);
@@ -139,6 +158,8 @@ details.method p, details.method li { font-size: 13.5px; line-height: 1.6; color
   .adv-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .controls { grid-template-columns: 1fr; top: 62px; gap: 10px; }
   .range-row { grid-template-columns: 1fr; gap: 4px; }
+  .fund-row { grid-template-columns: 1fr; gap: 6px; }
+  table.heat tr > th:first-child { white-space: normal; min-width: 120px; }
   .years { grid-template-columns: repeat(7, minmax(0, 1fr)); }
   .card { padding: 18px; }
 }

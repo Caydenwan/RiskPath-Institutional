@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from long_history_data import (FUNDS, build_proxies, g_fund_proxy, month_end_values, par_bond_returns,
+from long_history_data import (FUNDS, build_proxies, economic_phases, parse_fred_monthly, g_fund_proxy, month_end_values, par_bond_returns,
                                parse_french_monthly, parse_fred, splice, validate_proxies)
 
 FACTORS = """This file was created using the 202609 CRSP database.
@@ -105,3 +105,21 @@ def test_validation_and_splice():
     assert list(s.source) == ['proxy'] * 2 + ['tsp_published'] * 3 + ['proxy']
     with pytest.raises(ValueError):
         splice(proxies.drop(idx[1]), actual, idx[-1])
+
+
+def test_economic_phases_flags():
+    idx = pd.date_range('2000-01-31', periods=24, freq='ME')
+    usrec = pd.Series([0] * 12 + [1] * 6 + [0] * 6, idx)
+    cpi = pd.Series(np.r_[np.full(12, 100.), np.full(12, 105.)], idx)          # +5% a year later
+    ff = pd.Series(np.r_[np.full(12, 2.), np.full(12, 0.5)], idx)               # -1.5 points
+    stocks = pd.Series(np.r_[np.zeros(12), [-.1, -.1, -.05], np.zeros(9)], idx)
+    ph = economic_phases(usrec, cpi, ff, stocks)
+    assert ph.recession.sum() == 6 and (ph.expansion == ~ph.recession).all()
+    assert ph.high_inflation.iloc[12:].all() and not ph.high_inflation.iloc[:12].any()
+    assert ph.falling_rates.iloc[12:].all() and not ph.rising_rates.any()
+    assert ph.bear_market.iloc[14] and not ph.bear_market.iloc[12]          # -10%, then -19%, then about -23%
+
+
+def test_fred_monthly_parser_month_end():
+    s = parse_fred_monthly('observation_date,USREC\n2020-03-01,1\n2020-04-01,1\n')
+    assert s.index[0] == pd.Timestamp('2020-03-31') and s.iloc[1] == 1

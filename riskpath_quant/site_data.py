@@ -24,16 +24,18 @@ from long_history_study import CRISES, FIRST_TRAIN, black_litterman_allocate, fi
 from personal import HORIZON_CAPS
 from public_research import ASSETS, REFERENCE, public_allocate
 from research import allocation_diagnostics
+from scenarios import PHASES, SCENARIOS, phase_table, scenario_table
 from web_api import plan
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / 'riskpath_quant' / 'data' / 'long_history_returns.csv'
+PHASE_DATA = ROOT / 'riskpath_quant' / 'data' / 'economic_phases.csv'
 STUDY = ROOT / 'riskpath_quant' / 'long_history_outputs'
 WEB = ROOT / 'web'
 LEVELS = list(range(0, 101, 10))
 FORECAST_START = 10000.0
 ENGINE_MODULES = ['engine', 'estimation', 'personal', 'institutional', 'public_research', 'crisis',
-                  'forecast', 'research', 'goal_planner', 'web_api']
+                  'forecast', 'research', 'goal_planner', 'scenarios', 'web_api']
 CLASSIC_6040 = [0, .4, .6, 0, 0]
 
 
@@ -90,7 +92,7 @@ def track_stats(net: pd.Series, turnover: pd.Series, cash: pd.Series) -> dict:
 # Model page
 # ---------------------------------------------------------------------------
 
-def model_page(r: pd.DataFrame, cash: pd.Series) -> dict:
+def model_page(r: pd.DataFrame, cash: pd.Series, phases: pd.DataFrame) -> dict:
     x = r.to_numpy()
     s = moments(x, 'auto')[1]
     n = window_plan(len(x), 'auto')[0][-1]
@@ -111,6 +113,7 @@ def model_page(r: pd.DataFrame, cash: pd.Series) -> dict:
                                       w, public=True)
         levels[str(level)] = {
             'weights': {a: r4(v) for a, v in zip(ASSETS, w)},
+            'phases': phase_table(r, phases, dict(zip(ASSETS, w)))['mix'],
             'expected_return': r4(pref['estimated_return']),
             'volatility': r4(pref['estimated_volatility']),
             'risk_share': {a: r4(v) for a, v in zip(ASSETS, risk)},
@@ -123,7 +126,7 @@ def model_page(r: pd.DataFrame, cash: pd.Series) -> dict:
                 'high': {a: r4(v) for a, v in zip(ASSETS, stab['high'])}},
         }
 
-    forecasts = {}
+    forecasts, scenarios = {}, {}
     for years, cap in HORIZON_CAPS.items():
         for level in LEVELS:
             if level > cap:
@@ -135,6 +138,7 @@ def model_page(r: pd.DataFrame, cash: pd.Series) -> dict:
             lo, mid, hi = (np.asarray(q)[::12] for q in f['wealth_quantiles'])
             forecasts[f'{level}|{years}'] = {'p5': lo.round(0).tolist(), 'p50': mid.round(0).tolist(),
                                              'p95': hi.round(0).tolist(), 'loss': r4(f['loss_probability'])}
+            scenarios[f'{level}|{years}'] = scenario_table(r, phases, w, FORECAST_START, 0., years)
 
     return {
         'horizon_caps': {str(k): v for k, v in HORIZON_CAPS.items()},
@@ -142,6 +146,10 @@ def model_page(r: pd.DataFrame, cash: pd.Series) -> dict:
         'fund_volatility': {a: r4(v) for a, v in zip(ASSETS, np.sqrt(np.diag(s)))},
         'levels': levels,
         'forecasts': forecasts,
+        'scenarios': scenarios,
+        'fund_phases': {k: v for k, v in phase_table(r, phases).items()},
+        'phase_labels': PHASES,
+        'phase_months': {k: int(len(r)) if k == 'all' else int(phases.reindex(r.index)[k].fillna(False).astype(bool).sum()) for k in PHASES},
         'track_dates': track_dates,
         'benchmark': {'name': 'Classic 60/40 (60% C, 40% F)', 'nav': [r4(v) for v in (1 + bench_net).cumprod()],
                       'stats': track_stats(bench_net, bench_turn, cash)},
@@ -179,14 +187,15 @@ def main() -> None:
     r, cash = data[ASSETS], data['TBILL']
     published = data.index[data.source == 'tsp_published']
 
-    model = model_page(r, cash)
+    phases = pd.read_csv(PHASE_DATA, index_col=0, parse_dates=True)
+    model = model_page(r, cash, phases)
     site = {
         'meta': {'first': r.index[0].strftime('%Y-%m'), 'last': r.index[-1].strftime('%Y-%m'), 'months': int(len(r)),
                  'published_first': published[0].strftime('%Y-%m'), 'published_last': published[-1].strftime('%Y-%m'),
                  'first_out_of_sample': r.index[FIRST_TRAIN].strftime('%Y-%m')},
         'overview': overview(model),
         'model': model,
-        'plan_default': plan(r, {}),
+        'plan_default': plan(r, {}, phases),
     }
     (WEB / 'data').mkdir(exist_ok=True)
     (WEB / 'data' / 'site.json').write_text(json.dumps(site, separators=(',', ':')) + '\n')

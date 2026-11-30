@@ -13,6 +13,42 @@ const FUNDS = [
 ];
 const STOCKS = ['TSP_C', 'TSP_S', 'TSP_I'];
 const HORIZONS = [1, 3, 5, 10, 15, 20, 30];
+// What each fund holds and how to get similar exposure outside the TSP.
+const FUND_INFO = {
+  TSP_G: {index: 'No index: special Treasury securities',
+    holds: 'Short-term US Treasury securities issued only to the TSP. The rate is reset monthly from the average yield of Treasuries with 4 or more years to maturity, and the principal does not lose value.',
+    outside: 'No true equivalent. Treasury bill and money market funds have no price risk but pay short-term rates; intermediate Treasury funds pay similar yields but their prices move.'},
+  TSP_F: {index: 'Bloomberg US Aggregate Bond Index',
+    holds: 'Investment-grade US bonds: Treasuries, government-related bonds, mortgage-backed securities and corporate bonds. Prices fall when rates rise.',
+    outside: 'US Aggregate bond index funds, for example AGG, BND or SPAB.',
+    proxy: 'Before Dec 2019, RiskPath approximates the F Fund with a 7-year Treasury bond, so mortgage and corporate credit risk are not in that part of the history.'},
+  TSP_C: {index: 'S&P 500',
+    holds: 'About 500 of the largest US companies, weighted by market value.',
+    outside: 'S&P 500 index funds, for example FXAIX, VOO or IVV.'},
+  TSP_S: {index: 'Dow Jones US Completion Total Stock Market Index',
+    holds: 'US companies that are not in the S&P 500, mostly mid-size and small. Together, C and S cover the whole US stock market.',
+    outside: 'FSMAX tracks the same index; VXF tracks a very similar one (S&P Completion).'},
+  TSP_I: {index: 'MSCI ACWI IMI ex USA ex China ex Hong Kong (since 2024)',
+    holds: 'About 5,600 large, mid and small companies in 21 developed and 23 emerging markets, excluding China and Hong Kong. Before 2024 the fund tracked MSCI EAFE (developed markets only).',
+    outside: 'No exact match. Broad international funds such as FTIHX or IXUS are closest but include China and Hong Kong.',
+    proxy: 'Before Dec 2019, RiskPath uses developed markets outside the US as the proxy.'},
+};
+const SOURCES = [
+  ['FRTIB: I Fund benchmark change', 'https://www.frtib.gov/pdf/reading-room/PressRel/PR_2023-11-14_I-Fund-Benchmark-Change.pdf'],
+  ['Morningstar: TSP funds and similar public funds', 'https://www.morningstar.com/personal-finance/how-your-us-thrift-savings-plan-tsp-funds-stacked-up-2025'],
+];
+// Heat colors: diverging (red to green around zero) or one-sided (better = greener).
+function heat(value, scale, invert = false) {
+  if (value === null || value === undefined || Number.isNaN(value)) return '#f1f1f5';
+  let t = Math.max(-1, Math.min(1, value / scale));
+  if (invert) t = -t;
+  return t >= 0 ? `hsl(152 55% ${Math.round(96 - 40 * t)}%)` : `hsl(358 70% ${Math.round(96 + 38 * t)}%)`;
+}
+function heatText(bg) { const m = /(\d+)%\)$/.exec(bg); return m && Number(m[1]) < 66 ? '#fff' : 'var(--ink)'; }
+function cell(value, text, scale, invert = false, extra = '') {
+  const bg = heat(value, scale, invert);
+  return `<td class="hcell" style="background:${bg};color:${heatText(bg)}" ${extra}>${text}</td>`;
+}
 
 // ---------------------------------------------------------------- formatting
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -185,6 +221,9 @@ function renderPlanResult(res) {
       <strong>${usd(a.monthly)}<small style="font-size:14px;color:var(--muted)"> / month · ${a.years} years</small></strong>
       <p>Reach goal ${whole(a.success)} · Bigger fall ${chance(a.risk)}</p>
       <button class="btn secondary" type="button" data-use="${a.monthly}|${a.years}">Use this plan</button></div>`).join('') + '</div></div>' : '';
+  const what = res.grid ? whatIfHeatmap(res) : '';
+  const scen = res.scenarios ? planScenarios(res) : '';
+  const buy = howToBuy(res);
   const w = res.weights;
   const rows = FUNDS.map(f => `<tr><td><span class="swatch" style="background:${f.color}"></span>${f.name} <span class="desc">· ${esc(f.desc)}</span></td><td>${whole(w[f.key])}</td></tr>`).join('');
   const r = res.range;
@@ -198,6 +237,7 @@ function renderPlanResult(res) {
     </div>
     <p class="note">Goal in future dollars: ${usd(res.target_nominal)} (${p.inflation}% inflation) · middle outcome ${usd(c.median)} · ${res.paths.toLocaleString('en-US')} simulations.</p></div>
   ${ways}
+  ${what}
   <div class="grid2">
     <div class="card"><h2>Your fund mix</h2><p class="sub">${whole(stockShare(w))} in stocks. Chosen to give the best chance of reaching the goal within your loss limit.</p>
       ${mixBar(w)}<table class="table" style="margin-top:10px"><tbody>${rows}</tbody></table>
@@ -206,11 +246,48 @@ function renderPlanResult(res) {
       ${fanChart({years: r.year, p5: r.p5, p50: r.p50, p95: r.p95, goal: res.target_nominal, paid: r.paid_in, label: 'Range of account values by year'})}
       <p class="note">Real crashes have landed below this range more often than the model expects (see Overview), so treat the low end as optimistic.</p></div>
   </div>
+  ${scen}
+  ${buy}
   <details class="card method"><summary>Assumptions</summary>
     <ul><li>Data: monthly returns of the five TSP funds, ${month(res.data.first)} to ${month(res.data.last)} (${res.data.months} months). Published TSP returns since Dec 2019, public index proxies before.</li>
     <li>Simulations resample six-month stretches of that history, weighted toward the last 3 to 20 years. Money is added monthly and the mix is rebalanced to target every month, with ${p.cost} bp trading costs.</li>
     <li>The goal is grown by ${p.inflation}% a year. The chance of a bigger fall is checked on a separate set of simulations, with a statistical margin.</li>
     <li>Research and education, not investment advice.</li></ul></details>`;
+}
+
+function whatIfHeatmap(res) {
+  const g = res.grid, p = res.inputs, target = p.confidence / 100;
+  const head = '<tr><th>Monthly saving</th>' + g.years.map(y => `<th>${y} yrs</th>`).join('') + '</tr>';
+  const body = g.monthly.map((m, i) => '<tr><th>' + usd(m) + '</th>' + g.years.map((y, j) => {
+    const v = g.success[i][j], ok = g.risk_ok[i][j], here = m === p.contribution && y === p.years;
+    const text = (ok ? whole(v) : 'risk') + (here ? ' ●' : '');
+    return cell(ok ? (v - target) : null, text, .5, false, `data-try="${m}|${y}" title="${usd(m)} a month for ${y} years" ${here ? 'data-here' : ''}`);
+  }).join('') + '</tr>').join('');
+  return `<div class="card"><h2>What if you save more or wait longer?</h2>
+    <p class="sub">Chance of reaching your goal for each combination, with the same loss limit. Green means at or above your ${p.confidence}% target. ● is your current plan. Tap a cell to try it.</p>
+    <div class="scroll-x"><table class="heat">${head}${body}</table></div></div>`;
+}
+function planScenarios(res) {
+  const p = res.inputs, base = res.scenarios[0];
+  const rows = res.scenarios.map((s, i) => `<tr><th>${esc(s.label)}</th>
+    ${cell(s.success - p.confidence / 100, whole(s.success), .5)}
+    ${cell(-(s.fall_breach - p.risk_limit / 100), chance(s.fall_breach), .4)}
+    ${cell(s.median / base.median - 1, usd(s.median), .3)}
+    ${cell(s.p5 / base.p5 - 1, usd(s.p5), .3)}</tr>`).join('');
+  return `<div class="card"><h2>Same plan, different starts</h2>
+    <p class="sub">What if the first years look like past recessions, high inflation, rising rates or a stock bear market? Those years are drawn only from real months of that kind since 1990, then history continues as usual.</p>
+    <div class="scroll-x"><table class="heat"><tr><th>Scenario</th><th>Reach goal</th><th>Fall more than ${p.max_drawdown}%</th><th>Middle outcome</th><th>Bad case (1 in 20)</th></tr>${rows}</table></div>
+    <p class="note">Colors compare with your targets and with the first row. Phases come from NBER recession dates, consumer prices and the Fed funds rate (FRED).</p></div>`;
+}
+function howToBuy(res) {
+  const p = res.inputs, w = res.weights;
+  const held = FUNDS.filter(f => w[f.key] > .004);
+  const rows = held.map(f => `<tr><td><span class="swatch" style="background:${f.color}"></span>${f.name}</td><td>${whole(w[f.key])}</td>
+    <td>${usd(p.initial * w[f.key])}</td><td>${usd(p.contribution * w[f.key])}</td><td class="left">${esc(FUND_INFO[f.key].outside)}</td></tr>`).join('');
+  return `<div class="card"><h2>How to put this plan in place</h2>
+    <p class="sub"><strong>In your TSP account:</strong> use an interfund transfer to move your current balance into these percentages, and change your contribution allocation so new money follows them. Rebalance back to the targets when they drift.</p>
+    <div class="scroll-x"><table class="table"><thead><tr><th>Fund</th><th>Target</th><th>Today</th><th>Each month</th><th class="left">Outside the TSP (IRA or brokerage)</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="note">Outside funds track the same or similar indexes; they are examples, not recommendations, and their fees and holdings differ from the TSP. See the Model page for what each fund holds.</p></div>`;
 }
 
 let worker = null, planBusy = false;
@@ -243,6 +320,12 @@ function runPlan(site) {
 let lastPlan = null;
 function setStatus(text, error = false) { const s = $('#planStatus'); s.textContent = text; s.className = 'status' + (error ? ' error' : ''); }
 function wirePlanResult(site) {
+  document.querySelectorAll('[data-try]').forEach(c => c.onclick = () => {
+    const [monthly, years] = c.dataset.try.split('|');
+    $('#contribution').value = monthly; $('#years').value = years;
+    window.scrollTo({top: $('#planForm').offsetTop - 80, behavior: 'smooth'});
+    runPlan(site);
+  });
   document.querySelectorAll('[data-use]').forEach(b => b.onclick = () => {
     const [monthly, years] = b.dataset.use.split('|');
     $('#contribution').value = monthly; $('#years').value = years;
@@ -287,6 +370,7 @@ function renderModel(site, root) {
     $('#levelNum').textContent = chosen; $('#levelName').textContent = riskName(chosen);
     $('#capNote').textContent = chosen > cap ? `For ${horizon} year${horizon > 1 ? 's' : ''}, the model caps risk at ${cap}. Showing level ${cap}.` : '';
     $('#dash').innerHTML = modelDashboard(site, level, horizon);
+    document.querySelectorAll('[data-metric]').forEach(b => b.onclick = () => { phaseMetric = b.dataset.metric; update(); });
   };
   $('#level').oninput = update; $('#horizon').onchange = update;
   update();
@@ -332,8 +416,11 @@ function modelDashboard(site, level, horizon) {
     ${growthChart(model.track_dates, [{name: `Risk level ${level}`, values: L.track.nav, color: '#0071e3', width: 2.6}, {name: model.benchmark.name, values: model.benchmark.nav, color: '#a1a1a6'}], 'Growth of one dollar')}
     <div class="scroll-x"><table class="table" style="margin-top:8px"><thead><tr><th></th><th>Return / yr</th><th>Volatility</th><th>Worst 12 months</th><th>Largest fall</th><th>Sharpe</th></tr></thead>
     <tbody>${statRow('Risk level ' + level, t)}${statRow(model.benchmark.name, b)}</tbody></table></div></div>
+  ${model.fund_phases ? phaseHeatmap(site, level) : ''}
+  ${model.scenarios ? modelScenarios(site, level, horizon) : ''}
   <div class="card"><h2>How stable is this mix?</h2><p class="sub">If history had played out a little differently (shuffling six-month stretches), each weight would usually land in the shaded range. The dark mark is today's weight.</p>
     ${stab}</div>
+  ${fundContents(w)}
   <details class="card method"><summary>Method details</summary>
     <ul><li><strong>Expected returns:</strong> Black-Litterman. Prior = returns implied by a reference mix (${FUNDS.map(x => x.name.split(' ')[0] + ' ' + whole(model.method.reference[x.key])).join(', ')}) with risk aversion ${model.method.risk_aversion_delta}.
       Views = each fund's historical return over the G Fund, weighted by how precisely the data estimate it (tau ${model.method.tau}).</li>
@@ -341,6 +428,43 @@ function modelDashboard(site, level, horizon) {
     <li><strong>Mix:</strong> maximize expected return minus a risk penalty set by the risk level. Long only, fund caps (G 100%, F 85%, C 55%, S 35%, I 45%) and at most 80% in stocks. Short horizons cap the risk level.</li>
     <li><strong>Simulations:</strong> ${model.method.forecast_paths.toLocaleString('en-US')} paths from ${model.method.block_months}-month blocks of history, ${model.method.cost_bps} bp costs.</li>
     <li><strong>Data:</strong> ${m.months} months, ${month(m.first)} to ${month(m.last)}. Code and full study on <a href="${REPO}" target="_blank" rel="noopener">GitHub</a>.</li></ul></details>`;
+}
+
+let phaseMetric = 'return';
+function phaseHeatmap(site, level) {
+  const m = site.model, labels = m.phase_labels, keys = Object.keys(labels);
+  const metrics = {return: ['Return per year', .25, false, x => signedPct(x)], worst_month: ['Worst month', .15, false, x => pct(x)],
+    vol: ['Volatility per year', .25, true, x => pct(x)], up_share: ['Months up', .5, false, x => whole(x)]};
+  const [title, scale, invert, fmt] = metrics[phaseMetric];
+  const value = s => s ? (phaseMetric === 'up_share' ? s.up_share - .5 : s[phaseMetric]) : null;
+  const rowsData = [['This mix', m.levels[String(level)].phases], ...FUNDS.map(f => [f.name, m.fund_phases[f.key]])];
+  const head = '<tr><th></th>' + keys.map(k => `<th>${esc(labels[k])}<small>${m.phase_months[k]} mo</small></th>`).join('') + '</tr>';
+  const body = rowsData.map(([name, row], i) => `<tr${i === 0 ? ' class="mixrow"' : ''}><th>${esc(name)}</th>` + keys.map(k => {
+    const s = row[k]; return s ? cell(value(s), fmt(s[phaseMetric]), scale, invert, `title="${esc(labels[k])}: ${s.months} months, return ${signedPct(s.return)}/yr, volatility ${pct(s.vol)}, worst month ${pct(s.worst_month)}"`) : '<td class="hcell">—</td>';
+  }).join('') + '</tr>').join('');
+  const buttons = Object.entries(metrics).map(([k, v]) => `<button type="button" class="seg${k === phaseMetric ? ' on' : ''}" data-metric="${k}">${v[0]}</button>`).join('');
+  return `<div class="card" id="phaseCard"><h2>Across economic phases</h2>
+    <p class="sub">How this mix and each fund did in the months of each phase since ${month(site.meta.first)}. Phases overlap, and a phase with few months tells you less.</p>
+    <div class="segs">${buttons}</div>
+    <div class="scroll-x"><table class="heat">${head}${body}</table></div>
+    <p class="note">Recession = NBER-dated recession months. High inflation = consumer prices up 4% or more over 12 months. Rising / falling rates = Fed funds rate up / down at least 1 point over 12 months. Bear market = US stocks 20% or more below their previous high. Source: FRED.</p></div>`;
+}
+function modelScenarios(site, level, horizon) {
+  const rows = site.model.scenarios[`${level}|${horizon}`];
+  const base = rows[0];
+  const body = rows.map(s => `<tr><th>${esc(s.label)}</th>${cell(s.median / base.median - 1, usd(s.median), .3)}${cell(s.p5 / base.p5 - 1, usd(s.p5), .3)}
+    ${cell(-(s.loss - base.loss), chance(s.loss), .2)}${cell(-(s.median_max_fall - base.median_max_fall), pct(-s.median_max_fall, 0), .15)}</tr>`).join('');
+  return `<div class="card"><h2>Scenarios for $10,000 over ${horizon} year${horizon > 1 ? 's' : ''}</h2>
+    <p class="sub">The first years are drawn only from real months of that kind since 1990, then history continues as usual. Colors compare with the first row.</p>
+    <div class="scroll-x"><table class="heat"><tr><th>Scenario</th><th>Middle outcome</th><th>Bad case (1 in 20)</th><th>Chance of losing money</th><th>Typical largest fall</th></tr>${body}</table></div></div>`;
+}
+function fundContents(w) {
+  const rows = FUNDS.map(f => { const i = FUND_INFO[f.key]; return `<div class="fund-row">
+    <div><span class="swatch" style="background:${f.color}"></span><strong>${f.name}</strong> <span class="desc">· ${whole(w[f.key])} of this mix</span><div class="note" style="margin:4px 0 0">${esc(i.index)}</div></div>
+    <div><p>${esc(i.holds)}</p>${i.proxy ? `<p class="note" style="margin:0">${esc(i.proxy)}</p>` : ''}</div>
+    <div><span class="tag">Outside the TSP</span><p>${esc(i.outside)}</p></div></div>`; }).join('');
+  return `<div class="card"><h2>What is inside each fund</h2><p class="sub">The TSP funds are index funds (except G). Here is what each one holds and the closest public funds.</p>${rows}
+    <p class="note">Sources: ${SOURCES.map(([t, u]) => `<a href="${u}" target="_blank" rel="noopener">${esc(t)}</a>`).join(' · ')}. Example tickers are for comparison, not recommendations.</p></div>`;
 }
 
 // ---------------------------------------------------------------- Router
