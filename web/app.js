@@ -20,7 +20,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', 
 const pct = (x, d = 1) => x === null || x === undefined ? '–' : (100 * x).toFixed(d) + '%';
 const signed = (x, d = 1) => (x > 0 ? '+' : '') + pct(x, d);
 const chance = x => x < .01 ? '<1%' : x > .99 ? '>99%' : Math.round(100 * x) + '%';
-const usd = x => '$' + Math.round(x).toLocaleString('en-US');
+const usd = x => (Math.round(x) < 0 ? '−' : '') + '$' + Math.abs(Math.round(x)).toLocaleString('en-US');
 const short$ = x => Math.abs(x) >= 1e6 ? '$' + (x / 1e6).toFixed(x >= 1e7 ? 0 : 1) + 'M' : Math.abs(x) >= 1e3 ? '$' + Math.round(x / 1e3) + 'k' : usd(x);
 const num = (v, lo, hi, d) => { const x = Number(v); return Number.isFinite(x) ? Math.min(hi, Math.max(lo, x)) : d; };
 function shade(hex, i, n) {           // lighter steps of a sleeve color for its tickers
@@ -31,7 +31,7 @@ function shade(hex, i, n) {           // lighter steps of a sleeve color for its
 
 // ---------------------------------------------------------------- data
 let SITE = null, PATHS = null, pathsPromise = null;
-const state = {level: 50, amount: 10000, horizon: 10, phase: 'recession', log: false};
+const state = {level: 50, amount: 100000, horizon: 10, bench: 'global', log: false};
 
 async function loadSite() {
   const res = await fetch('./data/site.json', {cache: 'no-cache'});
@@ -178,56 +178,63 @@ document.addEventListener('click', e => {
 window.addEventListener('popstate', route);
 
 // ---------------------------------------------------------------- shared pieces
+const SLEEVE_ORDER = () => Object.keys(SITE.sleeves);
+const bench = () => state.bench === 'global' && SITE.benchmark_global?.nav ? SITE.benchmark_global : SITE.benchmark;
+const benchShort = () => state.bench === 'global' && SITE.benchmark_global?.nav ? 'Global 60/40' : 'US 60/40';
 function holdingsOf(level) {
-  const w = SITE.levels[String(level)].weights;
-  return SITE.order.filter(t => w[t] > 0).map(t => ({t, w: w[t], ...SITE.tickers[t]}));
+  const L = SITE.levels[String(level)];
+  return SITE.order.filter(t => L.weights[t] > 0).map(t => ({t, w: L.weights[t], risk: L.risk_share[t] ?? 0, ...SITE.tickers[t]}));
+}
+function sleeveSummary(level) {
+  const hs = holdingsOf(level), b = SITE.sleeve_bounds?.[String(level)] || {};
+  return SLEEVE_ORDER().map(g => {
+    const rows = hs.filter(h => h.sleeve === g);
+    return {g, label: SITE.sleeves[g].label, w: rows.reduce((s, h) => s + h.w, 0), risk: rows.reduce((s, h) => s + h.risk, 0),
+      er: rows.reduce((s, h) => s + h.w * h.expected_return, 0), rows: rows.sort((a, c) => c.w - a.w), band: b[g] || [0, 1]};
+  });
 }
 function fitQuality(r2, t) {
   if (t === 'BIL') return ['Strong', 'good'];
   return r2 >= .8 ? ['Strong', 'good'] : r2 >= .5 ? ['Moderate', 'warn'] : ['Weak', 'bad'];
 }
-function sunburstOption(level, amount) {
-  const hs = holdingsOf(level);
-  const data = Object.keys(SITE.sleeves).map(g => ({
-    name: SITE.sleeves[g].label, itemStyle: {color: SLEEVE_COLORS[g]},
-    children: hs.filter(h => h.sleeve === g).map(h => ({name: h.t, value: h.w, itemStyle: {color: SITE.colors[h.t]}})),
-  })).filter(d => d.children.length);
-  return {
-    tooltip: {...TIP, formatter: p => {
-      const v = p.value || p.data.children?.reduce((s, c) => s + c.value, 0) || 0;
-      const info = SITE.tickers[p.name];
-      return `<b>${esc(p.name)}</b>${info ? '<br>' + esc(info.name) : ''}<br>${pct(v)} · ${usd(v * amount)}`;
-    }},
-    series: [{type: 'sunburst', radius: ['16%', '94%'], data, sort: null, nodeClick: 'rootToNode',
-      itemStyle: {borderColor: '#fff', borderWidth: 2},
-      emphasis: {focus: 'ancestor'},
-      levels: [{}, {r0: '16%', r: '50%', label: {rotate: 'tangential', fontSize: 11, color: '#fff', fontWeight: 600}},
-        {r0: '50%', r: '94%', label: {rotate: 'radial', fontSize: 11, color: '#1d1d1f', minAngle: 6}}]}],
-  };
+// Probability vs a target: blue at or above, red below, softer as it gets closer.
+const vsTarget = (s, conf) => divColor(s >= conf ? .25 + .6 * (s - conf) / Math.max(1 - conf, .05) : -.75 * Math.min(1, (conf - s) / conf));
+// Diverging fill: red below, gray at zero, blue above. t in [-1, 1].
+function divColor(t) {
+  const a = Math.min(1, Math.abs(t)), g = [239, 239, 239], hi = t >= 0 ? [27, 100, 190] : [208, 57, 58];
+  const c = g.map((v, i) => Math.round(v + (hi[i] - v) * a));
+  return `background:rgb(${c.join(',')});color:${a > .55 ? '#fff' : '#1d1d1f'}`;
 }
+function dataBadge(h) {
+  if (!h.backfilled_share) return `<span class="badge good">Real data</span>`;
+  const [q, cls] = fitQuality(h.r2, h.t);
+  return `<span class="badge ${cls}" title="Real prices since ${esc(h.real_start)}; earlier months estimated, R² ${h.r2.toFixed(2)}">Since ${esc(h.real_start.slice(0, 4))} · ${q} fit</span>`;
+}
+// Factsheet-style holdings table: grouped by asset class with subtotals.
 function holdingsTable(level, amount, monthly = null) {
-  const hs = holdingsOf(level);
-  const rows = Object.keys(SITE.sleeves).flatMap(g => hs.filter(h => h.sleeve === g).sort((a, b) => b.w - a.w));
-  return `<div class="scroll-x"><table class="table holdings">
-    <thead><tr><th>ETF</th><th class="left">What it is</th><th>Weight</th><th>${monthly === null ? 'Amount' : 'Buy now'}</th>${monthly === null ? '' : '<th>Each month</th>'}</tr></thead>
-    <tbody>${rows.map(h => `<tr class="hrow" data-ticker="${h.t}" tabindex="0">
-      <td><i class="swatch" style="background:${SITE.colors[h.t]}"></i><b>${h.t}</b><div class="tiny">${esc(SITE.sleeves[h.sleeve].label)}</div></td>
-      <td class="left"><div>${esc(h.name)}</div><div class="tiny">${esc(h.role)}</div></td>
-      <td>${pct(h.w)}<div class="bar"><i style="width:${Math.min(100, h.w / .3 * 100)}%;background:${SITE.colors[h.t]}"></i></div></td>
-      <td><b>${usd(h.w * amount)}</b></td>${monthly === null ? '' : `<td>${usd(h.w * monthly)}</td>`}</tr>
-      <tr class="detail" data-for="${h.t}" hidden><td colspan="${monthly === null ? 4 : 5}">${tickerDetail(h.t)}</td></tr>`).join('')}
+  const sl = sleeveSummary(level).filter(s => s.rows.length), buy = monthly !== null;
+  const cols = buy ? 6 : 8;
+  return `<div class="scroll-x"><table class="table fact">
+    <thead><tr><th>Ticker</th><th class="left">Fund</th><th>Weight</th><th>${buy ? 'Buy now' : 'Amount'}</th>${buy ? '<th>Each month</th>' : '<th>Risk share</th><th>Exp. return</th><th>Volatility</th>'}<th class="left">Data</th></tr></thead>
+    <tbody>${sl.map(s => `<tr class="group"><td colspan="2"><i class="swatch" style="background:${SLEEVE_COLORS[s.g]}"></i>${esc(s.label)}</td>
+        <td>${pct(s.w)}</td><td>${usd(s.w * amount)}</td>${buy ? `<td>${usd(s.w * monthly)}</td>` : `<td>${pct(s.risk)}</td><td></td><td></td>`}<td></td></tr>` +
+      s.rows.map(h => `<tr class="hrow" data-ticker="${h.t}" tabindex="0"><td><b>${h.t}</b></td>
+        <td class="left"><div>${esc(h.name)}</div><div class="tiny">${esc(h.role)}</div></td>
+        <td>${pct(h.w)}</td><td>${usd(h.w * amount)}</td>${buy ? `<td>${usd(h.w * monthly)}</td>` : `<td>${pct(h.risk)}</td><td>${pct(h.expected_return)}</td><td>${pct(h.volatility)}</td>`}
+        <td class="left">${dataBadge(h)}</td></tr>
+        <tr class="detail" data-for="${h.t}" hidden><td colspan="${cols}">${tickerDetail(h.t)}</td></tr>`).join('')).join('')}
+      <tr class="total"><td colspan="2">Total</td><td>100%</td><td>${usd(amount)}</td>${buy ? `<td>${usd(monthly)}</td>` : '<td>100%</td><td></td><td></td>'}<td></td></tr>
     </tbody></table></div>
-    <p class="note">Tap a row for details. Positions under 2% are dropped, so every fund is worth buying.</p>`;
+    <p class="note">Click a row for what the fund holds and how it behaved in each economic regime. Positions under 2% are dropped.</p>`;
 }
 function tickerDetail(t) {
-  const x = SITE.tickers[t], [q, cls] = fitQuality(x.r2, t);
+  const x = SITE.tickers[t];
   const ph = Object.entries(SITE.phase_labels).filter(([k]) => k !== 'all' && x.phases[k])
-    .map(([k, label]) => `<span class="chip">${esc(label)} <b class="${x.phases[k].return >= 0 ? 'good' : 'bad'}">${signed(x.phases[k].return, 0)}</b></span>`).join('');
-  return `<div class="tdetail"><div><p><b>Holds:</b> ${esc(x.holds)}</p><p><b>Job in the portfolio:</b> ${esc(x.role)}</p>
-    <p class="tiny">Model expected return ${pct(x.expected_return)} a year, volatility ${pct(x.volatility)}. Position limit ${pct(x.cap, 0)}.</p></div>
-    <div><p><b>Data:</b> real prices since ${esc(x.real_start)}${x.backfilled_share > 0 ? `; earlier months estimated from ${x.factors.map(esc).join(', ')}
-      (fit quality <span class="${cls}">${q}</span>, R² ${x.r2.toFixed(2)})` : ''}.</p>
-    <p class="tiny">Average yearly return in each economic phase, 1990 to now:</p><div class="chips">${ph}</div></div></div>`;
+    .map(([k, label]) => `<span class="chip">${esc(label)} <b class="${x.phases[k].return >= 0 ? 'pos' : 'neg'}">${signed(x.phases[k].return, 0)}</b></span>`).join('');
+  return `<div class="tdetail"><div><p><b>Holds:</b> ${esc(x.holds)}</p><p><b>Role:</b> ${esc(x.role)}</p>
+    <p class="tiny">Position limit ${pct(x.cap, 0)}.</p></div>
+    <div><p><b>Data:</b> real monthly prices since ${esc(x.real_start)}${x.backfilled_share > 0 ? `; earlier months estimated from ${x.factors.map(esc).join(', ')} (R² ${x.r2.toFixed(2)})` : ''}.</p>
+    <p class="tiny">Average yearly return by regime, 1990 to now</p><div class="chips">${ph}</div></div></div>`;
 }
 function bindHoldingRows(root) {
   root.querySelectorAll('.hrow').forEach(r => {
@@ -246,15 +253,25 @@ function scenarioRows(level, years, initial, monthly, goal) {
   });
 }
 function scenarioTable(rows, goal) {
+  const base = rows[0];
   return `<div class="scroll-x"><table class="table">
-    <thead><tr><th>If the future…</th><th>Typical</th><th>Bad case (5%)</th><th>Chance of ending below what you put in</th>${goal ? '<th>Chance of reaching goal</th>' : ''}<th>Typical biggest fall</th></tr></thead>
-    <tbody>${rows.map(r => `<tr${r.k === 'history' ? ' class="base"' : ''}><td>${esc(r.label)}</td><td>${usd(r.p50)}</td><td>${usd(r.p5)}</td><td>${chance(r.loss)}</td>
-      ${goal ? `<td class="${r.success >= .8 ? 'good' : r.success >= .5 ? 'warn' : 'bad'}">${chance(r.success)}</td>` : ''}<td>${pct(-r.fall, 0)}</td></tr>`).join('')}</tbody></table></div>`;
+    <thead><tr><th>Scenario</th><th>Median</th><th>vs base</th><th>5th percentile</th><th>P(below paid-in)</th>${goal ? '<th>P(reach goal)</th>' : ''}<th>Median max drawdown</th></tr></thead>
+    <tbody>${rows.map(r => `<tr${r.k === 'history' ? ' class="base"' : ''}><td>${esc(r.label)}</td><td>${usd(r.p50)}</td>
+      <td>${r.k === 'history' ? '–' : `<span class="cellchip" style="${divColor((r.p50 / base.p50 - 1) / .25)}">${signed(r.p50 / base.p50 - 1, 0)}</span>`}</td>
+      <td>${usd(r.p5)}</td><td>${chance(r.loss)}</td>
+      ${goal ? `<td>${chance(r.success)}</td>` : ''}<td>${pct(-r.fall, 0)}</td></tr>`).join('')}</tbody></table></div>`;
 }
 function levelSlider(id, value) {
   return `<label for="${id}">Risk level</label><div class="level"><strong id="${id}-v">${value}</strong><span id="${id}-n">${LEVEL_NAMES[value]}</span></div>
-    <input id="${id}" type="range" min="0" max="100" step="10" value="${value}" list="${id}-ticks">
+    <input id="${id}" type="range" min="0" max="100" step="10" value="${value}">
     <div class="ticks"><span>Safer</span><span>More growth</span></div>`;
+}
+function segs(id, items, on) {
+  return `<div class="segs" id="${id}">${items.map(([v, l]) => `<button class="seg ${String(v) === String(on) ? 'on' : ''}" data-v="${v}">${esc(l)}</button>`).join('')}</div>`;
+}
+function bindSegs(id, fn) {
+  $('#' + id).addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b) return;
+    $('#' + id).querySelectorAll('.seg').forEach(s => s.classList.toggle('on', s === b)); fn(b.dataset.v); });
 }
 
 // ---------------------------------------------------------------- Overview
@@ -310,181 +327,208 @@ function renderOverview() {
 
 // ---------------------------------------------------------------- Model
 function renderModel() {
-  document.title = 'RiskPath Model: what to buy at each risk level';
+  document.title = 'RiskPath Model: allocation, risk and track record';
   const m = SITE.meta;
   $('#app').innerHTML = `
-  <section class="hero"><span class="pill">Model · data to ${esc(m.last)}</span><h1>What to buy, and why.</h1>
-    <p>Pick a risk level and an amount. Every chart below updates. Hover or tap any chart for exact numbers; click legend items to hide a line.</p></section>
+  <section class="hero compact"><span class="pill">Model portfolio · data to ${esc(m.last)}</span><h1>Model portfolio</h1>
+    <p>Strategic allocation, holdings, risk and out-of-sample record for each risk level. Hover any chart for exact values.</p></section>
   <div class="card controls">
     <div>${levelSlider('lvl', state.level)}</div>
-    <div><label for="amt">Amount to invest</label><input id="amt" class="money-in" type="number" min="100" step="100" value="${state.amount}"></div>
+    <div><label for="amt">Portfolio value</label><input id="amt" class="money-in" type="number" min="100" step="1000" value="${state.amount}"></div>
+    <div><label>Benchmark</label>${segs('bm', [['us', 'US 60/40'], ['global', 'Global 60/40']], state.bench)}</div>
   </div>
-  <div class="kpis" id="kpis"></div>
+  <div class="kpis six" id="kpis"></div>
 
-  <div class="card"><h2>What to buy</h2><p class="sub" id="buy-sub"></p>
-    <div class="buy"><div><div id="sun" class="chart"></div><p class="note center">Click a sleeve to zoom in, click the center to zoom out.</p></div><div id="hold"></div></div></div>
+  <div class="card"><div class="row-head"><div><h2>Strategic allocation</h2><p class="sub">Weight in each asset class against its policy range for this risk level, and each class's share of portfolio risk.</p></div></div>
+    <div class="alloc"><div id="alloc"></div><div><h3>Allocation across risk levels</h3><p class="sub">Click to change level.</p><div id="glide" class="chart"></div></div></div></div>
 
-  <div class="card"><h2>Where the risk comes from</h2><p class="sub">Money is not risk. A small stake in a volatile fund can carry a big share of the ups and downs, and a hedge can carry negative risk.</p>
-    <div id="riskbar" class="chart"></div></div>
+  <div class="card"><h2>Holdings</h2><p class="sub" id="hold-sub"></p><div id="hold"></div></div>
 
-  <div class="card"><div class="row-head"><div><h2>How it would have done</h2><p class="sub" id="track-sub"></p></div>
-    <div class="segs" id="scale"><button class="seg ${state.log ? '' : 'on'}" data-log="0">Dollars</button><button class="seg ${state.log ? 'on' : ''}" data-log="1">Log scale</button></div></div>
-    <div id="growth" class="chart"></div><div id="trackstats"></div></div>
+  <div class="card"><div class="row-head"><div><h2>Performance</h2><p class="sub" id="track-sub"></p></div>${segs('scale', [['0', 'Linear'], ['1', 'Log']], state.log ? '1' : '0')}</div>
+    <div id="perf" class="chart"></div><div id="trackstats"></div>
+    <h3 class="mt">Calendar-year returns</h3><div id="cal"></div></div>
 
-  <div class="card"><h2>Crises</h2><p class="sub">Largest fall inside each crisis, out-of-sample model vs the 60/40. Hover for how long it took to recover.</p><div id="crisis" class="chart"></div></div>
+  <div class="card"><h2>Historical stress tests</h2><p class="sub" id="stress-sub"></p><div id="stress"></div></div>
 
-  <div class="card"><h2>Economic phases</h2><p class="sub">Average yearly return of today's mix in the months of each phase since 1990. A month can be in several phases.</p>
-    <div id="phasemix" class="chart"></div>
-    <h3 class="mt">Which ETFs helped?</h3><p class="sub">Pick a phase. Bars show each ETF's average yearly return in that phase; faded bars are funds this mix does not hold.</p>
-    <div class="segs" id="phasepick">${Object.entries(SITE.phase_labels).filter(([k]) => k !== 'all').map(([k, l]) =>
-      `<button class="seg ${k === state.phase ? 'on' : ''}" data-phase="${k}">${esc(l)}</button>`).join('')}</div>
-    <div id="phasetickers" class="chart"></div></div>
+  <div class="card"><h2>Economic regimes</h2><p class="sub">Annualized return of today's mix in the months of each regime since 1990 (a month can be in several). Best and worst holdings by their own return in that regime.</p><div id="regimes"></div></div>
 
-  <div class="card"><div class="row-head"><div><h2>What could happen next</h2><p class="sub" id="fan-sub"></p></div>
-    <div class="segs" id="hz">${[1, 3, 5, 10, 20, 30].map(y => `<button class="seg ${y === state.horizon ? 'on' : ''}" data-h="${y}">${y}y</button>`).join('')}</div></div>
+  <div class="card"><div class="row-head"><div><h2>Forward-looking range</h2><p class="sub" id="fan-sub"></p></div>${segs('hz', [1, 3, 5, 10, 20, 30].map(y => [y, y + 'Y']), state.horizon)}</div>
     <div id="fan" class="chart"><p class="loading">Loading simulations…</p></div>
-    <h3 class="mt">Stress tests</h3><p class="sub">Each row replays real months from one economic phase at the start, then history as usual.</p><div id="scen"></div></div>
+    <h3 class="mt">Forward stress scenarios</h3><p class="sub">Each future opens with real months from one regime, then history as usual.</p><div id="scen"></div></div>
 
   <div class="card"><h2>Method and data</h2>${methodHtml()}</div>`;
 
   $('#lvl').addEventListener('input', e => { state.level = Number(e.target.value); updateModel(); });
-  $('#amt').addEventListener('input', e => { state.amount = num(e.target.value, 0, 1e9, 10000); updateModel(true); });
-  $('#scale').addEventListener('click', e => { const b = e.target.closest('[data-log]'); if (!b) return; state.log = b.dataset.log === '1';
-    $('#scale').querySelectorAll('.seg').forEach(s => s.classList.toggle('on', s === b)); drawGrowth(); });
-  $('#phasepick').addEventListener('click', e => { const b = e.target.closest('[data-phase]'); if (!b) return; state.phase = b.dataset.phase;
-    $('#phasepick').querySelectorAll('.seg').forEach(s => s.classList.toggle('on', s === b)); drawPhaseTickers(); });
-  $('#hz').addEventListener('click', e => { const b = e.target.closest('[data-h]'); if (!b) return; state.horizon = Number(b.dataset.h);
-    $('#hz').querySelectorAll('.seg').forEach(s => s.classList.toggle('on', s === b)); drawForecast(); });
+  $('#amt').addEventListener('input', e => { state.amount = num(e.target.value, 0, 1e10, 10000); updateModel(); });
+  bindSegs('bm', v => { state.bench = v; updateModel(); });
+  bindSegs('scale', v => { state.log = v === '1'; drawPerformance(); });
+  bindSegs('hz', v => { state.horizon = Number(v); drawForecast(); });
   drawCalibration(); drawFits();
   updateModel();
-  loadPaths().then(drawForecast).catch(err => { $('#fan').innerHTML = `<p class="status error">${esc(err.message)}</p>`; });
+  loadPaths().then(() => { drawKpis(); drawForecast(); }).catch(err => { $('#fan').innerHTML = `<p class="status error">${esc(err.message)}</p>`; });
 }
 
-function updateModel(amountOnly = false) {
-  const L = SITE.levels[String(state.level)], st = L.track.stats;
+function setLevel(level) {
+  state.level = level; const s = $('#lvl'); if (s) s.value = level; updateModel();
+}
+function updateModel() {
   $('#lvl-v').textContent = state.level; $('#lvl-n').textContent = LEVEL_NAMES[state.level];
-  const n = Object.keys(L.weights).length;
-  $('#kpis').innerHTML = [
-    ['Expected return', pct(L.expected_return), 'a year, before inflation'],
-    ['Volatility', pct(L.volatility), 'typical yearly swing'],
-    ['Worst 12 months', pct(st.worst_12m), 'out-of-sample, since ' + SITE.meta.first_out_of_sample.slice(0, 4)],
-    ['ETFs', n, `${pct(L.sleeves.equity, 0)} stocks · ${pct(L.sleeves.rates + L.sleeves.cash, 0)} bonds and cash`],
-  ].map(([a, b, c]) => `<div class="kpi"><span>${a}</span><strong>${b}</strong><small>${c}</small></div>`).join('');
-  $('#buy-sub').textContent = `${n} ETFs for ${usd(state.amount)} at risk level ${state.level}. Inner ring: sleeves. Outer ring: ETFs.`;
-  draw('sun', sunburstOption(state.level, state.amount), narrow() ? 320 : 380);
+  drawKpis(); drawAllocation(); drawGlide();
+  const n = holdingsOf(state.level).length;
+  $('#hold-sub').textContent = `${n} ETFs for ${usd(state.amount)} at risk level ${state.level}.`;
   $('#hold').innerHTML = holdingsTable(state.level, state.amount);
   bindHoldingRows($('#hold'));
-  if (amountOnly) { drawGrowth(); if (PATHS) drawForecast(); return; }
-  drawRisk(); drawGrowth(); drawCrises(); drawPhaseMix(); drawPhaseTickers();
+  drawPerformance(); drawCalendar(); drawStress(); drawRegimes();
   if (PATHS) drawForecast();
 }
 
-function drawRisk() {
-  const L = SITE.levels[String(state.level)], hs = holdingsOf(state.level).sort((a, b) => a.w - b.w);
-  draw('riskbar', {
-    grid: {left: 8, right: 24, top: 30, bottom: 8, containLabel: true},
-    legend: {top: 0, left: 0, textStyle: {color: '#6e6e73'}},
-    tooltip: {...TIP, trigger: 'axis', axisPointer: {type: 'shadow'}, valueFormatter: v => pct(v)},
-    xAxis: {type: 'value', ...AXIS, axisLabel: {color: '#6e6e73', formatter: v => Math.round(v * 100) + '%'}},
-    yAxis: {type: 'category', data: hs.map(h => h.t), ...AXIS},
-    series: [
-      {name: 'Share of money', type: 'bar', data: hs.map(h => h.w), itemStyle: {color: '#c7d4e6', borderRadius: [0, 4, 4, 0]}, barGap: '10%'},
-      {name: 'Share of risk', type: 'bar', data: hs.map(h => ({value: L.risk_share[h.t], itemStyle: {color: SITE.colors[h.t]}})), itemStyle: {borderRadius: [0, 4, 4, 0]}},
-    ],
-  }, Math.max(220, hs.length * 44 + 50));
+function drawKpis() {
+  const L = SITE.levels[String(state.level)], st = L.track.stats, cash = SITE.tickers.BIL.expected_return;
+  let varTxt = '…', varSub = 'loading simulations';
+  if (PATHS) {
+    const a = simulate(state.level, 1, 1, 0).w, q = quantile(a, .05) - 1;
+    varTxt = pct(q); varSub = `${usd(q * state.amount)} on ${short$(state.amount)}`;
+  }
+  $('#kpis').innerHTML = [
+    ['Expected return', pct(L.expected_return), 'annual, nominal'],
+    ['Expected volatility', pct(L.volatility), 'annualized'],
+    ['Sharpe (ex ante)', ((L.expected_return - cash) / L.volatility).toFixed(2), `cash at ${pct(cash)}`],
+    ['1-year VaR 95%', varTxt, varSub],
+    ['Max drawdown', pct(st.max_drawdown), 'walk-forward since ' + SITE.meta.first_out_of_sample.slice(0, 4)],
+    ['Equity', pct(L.sleeves.equity, 0), `${holdingsOf(state.level).length} ETFs`],
+  ].map(([a, b, c]) => `<div class="kpi"><span>${a}</span><strong>${b}</strong><small>${c}</small></div>`).join('');
 }
 
-function drawGrowth() {
-  const L = SITE.levels[String(state.level)], b = SITE.benchmark, d = SITE.track_dates, a = state.amount || 10000;
-  $('#track-sub').textContent = `Growth of ${usd(a)} since ${d[0]}. Every quarter the model re-picked risk level ${state.level} using only data it could have seen. 15 bp costs included.`;
-  const crisisAreas = [['Dot-com', '2000-04', '2002-10'], ['2008', '2007-11', '2009-02'], ['COVID', '2020-01', '2020-03'], ['2022', '2022-01', '2022-10']]
+function drawAllocation() {
+  const sl = sleeveSummary(state.level).filter(s => s.w > 0 || s.band[1] > 0);
+  const max = Math.max(...sl.map(s => Math.max(s.band[1], s.w, s.risk))) || 1, x = v => Math.min(100, 100 * v / max);
+  $('#alloc').innerHTML = `<div class="scroll-x"><table class="table alloc-t"><thead><tr><th>Asset class</th><th>Weight</th><th class="left bullet-h">Weight vs policy range <span class="leg"><i class="lg-band"></i>range <i class="lg-w"></i>weight <i class="lg-r"></i>risk</span></th><th>Risk share</th></tr></thead>
+    <tbody>${sl.map(s => `<tr><td><i class="swatch" style="background:${SLEEVE_COLORS[s.g]}"></i>${esc(s.label)}</td><td><b>${pct(s.w)}</b></td>
+      <td class="left"><div class="bullet" title="Policy range ${pct(s.band[0], 0)} to ${pct(s.band[1], 0)}">
+        <span class="band" style="left:${x(s.band[0])}%;width:${Math.max(.6, x(s.band[1]) - x(s.band[0]))}%"></span>
+        <span class="wbar" style="width:${x(s.w)}%;background:${SLEEVE_COLORS[s.g]}"></span>
+        <span class="rtick" style="left:${x(Math.max(0, s.risk))}%"></span></div>
+        <div class="tiny">${pct(s.band[0], 0)} to ${pct(s.band[1], 0)}</div></td>
+      <td>${pct(s.risk)}</td></tr>`).join('')}</tbody></table></div>`;
+}
+
+function drawGlide() {
+  const lv = SITE.paths.levels, keys = SLEEVE_ORDER(), sel = lv.indexOf(state.level);
+  const c = draw('glide', {
+    grid: {left: 4, right: 10, top: 10, bottom: 24, containLabel: true},
+    tooltip: {...TIP, trigger: 'axis', formatter: ps => `<b>Risk level ${lv[ps[0].dataIndex]}</b><br>` +
+      ps.slice().reverse().filter(p => p.value > .0005).map(p => `${p.marker}${esc(p.seriesName)}: ${pct(p.value, 0)}`).join('<br>')},
+    xAxis: {type: 'category', data: lv.map(String), boundaryGap: false, ...AXIS},
+    yAxis: {type: 'value', max: 1, ...AXIS, axisLabel: {color: '#6e6e73', formatter: v => Math.round(v * 100) + '%'}},
+    series: keys.map((g, i) => ({name: SITE.sleeves[g].label, type: 'line', stack: 'w', symbol: 'none', lineStyle: {width: 0},
+      areaStyle: {color: SLEEVE_COLORS[g], opacity: .9}, itemStyle: {color: SLEEVE_COLORS[g]},
+      data: lv.map(l => SITE.levels[String(l)].sleeves[g]),
+      markLine: i === 0 ? {symbol: 'none', silent: true, lineStyle: {color: '#1d1d1f', width: 2, type: 'solid'}, label: {show: false}, data: [{xAxis: sel}]} : undefined})),
+  }, 260);
+  if (c && !c.__bound) {
+    c.__bound = true;
+    c.getZr().on('click', e => { const p = c.convertFromPixel({seriesIndex: 0}, [e.offsetX, e.offsetY]); if (!p) return;
+      const i = Math.max(0, Math.min(lv.length - 1, Math.round(p[0]))); setLevel(lv[i]); });
+  }
+}
+
+function drawPerformance() {
+  const L = SITE.levels[String(state.level)], b = bench(), d = SITE.track_dates, a = state.amount || 10000;
+  $('#track-sub').textContent = `Walk-forward since ${d[0]}: each quarter the model re-estimated and re-optimized level ${state.level} using only data available then. Net of 15 bp per unit traded. Value of ${usd(a)}.`;
+  const dd = nav => { let peak = -Infinity; return nav.map(v => { peak = Math.max(peak, v); return v / peak - 1; }); };
+  const crisis = [['Dot-com', '2000-04', '2002-10'], ['GFC', '2007-11', '2009-02'], ['COVID', '2020-01', '2020-03'], ['2022', '2022-01', '2022-10']]
     .map(([n, s, e]) => [{name: n, xAxis: s}, {xAxis: e}]);
-  draw('growth', {
-    grid: {left: 8, right: 16, top: 36, bottom: 56, containLabel: true},
-    legend: {top: 0, left: 0, textStyle: {color: '#6e6e73'}},
-    tooltip: {...TIP, trigger: 'axis', valueFormatter: v => usd(v)},
-    dataZoom: [{type: 'inside'}, {type: 'slider', height: 22, bottom: 8, borderColor: '#e6e6eb', fillerColor: '#257de018', handleStyle: {color: '#257de0'}}],
-    xAxis: {type: 'category', data: d, boundaryGap: false, ...AXIS},
-    yAxis: {type: state.log ? 'log' : 'value', scale: true, ...AXIS, axisLabel: {color: '#6e6e73', formatter: short$}},
+  const mName = `Risk level ${state.level}`, bName = benchShort();
+  draw('perf', {
+    axisPointer: {link: [{xAxisIndex: 'all'}]},
+    legend: {top: 0, left: 0, data: [mName, bName], textStyle: {color: '#6e6e73'}},
+    tooltip: {...TIP, trigger: 'axis', formatter: ps => {
+      const i = ps[0].dataIndex;
+      return `<b>${d[i]}</b><br>${mName}: ${usd(L.track.nav[i] * a)} (drawdown ${pct(dd(L.track.nav)[i])})<br>${bName}: ${usd(b.nav[i] * a)} (drawdown ${pct(dd(b.nav)[i])})`;
+    }},
+    grid: [{left: 8, right: 16, top: 32, height: '52%', containLabel: true}, {left: 8, right: 16, top: '68%', bottom: 46, containLabel: true}],
+    dataZoom: [{type: 'inside', xAxisIndex: [0, 1]}, {type: 'slider', xAxisIndex: [0, 1], height: 18, bottom: 6, borderColor: '#e6e6eb', fillerColor: '#257de014', handleStyle: {color: '#257de0'}}],
+    xAxis: [{type: 'category', data: d, boundaryGap: false, ...AXIS, axisLabel: {show: false}},
+      {type: 'category', gridIndex: 1, data: d, boundaryGap: false, ...AXIS}],
+    yAxis: [{type: state.log ? 'log' : 'value', scale: true, ...AXIS, axisLabel: {color: '#6e6e73', formatter: short$}},
+      {type: 'value', gridIndex: 1, max: 0, ...AXIS, name: 'Drawdown', nameTextStyle: {color: '#86868b', fontSize: 11, align: 'left'}, axisLabel: {color: '#6e6e73', formatter: v => Math.round(v * 100) + '%'}}],
     series: [
-      {name: `Risk level ${state.level}`, type: 'line', data: L.track.nav.map(v => v * a), symbol: 'none', lineStyle: {width: 2.5, color: MODEL_COLOR}, itemStyle: {color: MODEL_COLOR},
-        markArea: {silent: true, itemStyle: {color: '#f2f2f5'}, label: {color: '#86868b', fontSize: 10}, data: crisisAreas}},
-      {name: b.name, type: 'line', data: b.nav.map(v => v * a), symbol: 'none', lineStyle: {width: 1.5, color: BENCH_COLOR}, itemStyle: {color: BENCH_COLOR}},
+      {name: mName, type: 'line', data: L.track.nav.map(v => v * a), symbol: 'none', lineStyle: {width: 2, color: MODEL_COLOR}, itemStyle: {color: MODEL_COLOR},
+        markArea: {silent: true, itemStyle: {color: '#f4f4f6'}, label: {color: '#a1a1a6', fontSize: 10}, data: crisis}},
+      {name: bName, type: 'line', data: b.nav.map(v => v * a), symbol: 'none', lineStyle: {width: 1.5, color: BENCH_COLOR}, itemStyle: {color: BENCH_COLOR}},
+      {name: mName, type: 'line', xAxisIndex: 1, yAxisIndex: 1, data: dd(L.track.nav), symbol: 'none', lineStyle: {width: 1, color: MODEL_COLOR}, areaStyle: {color: '#257de026'}, tooltip: {show: false}},
+      {name: bName, type: 'line', xAxisIndex: 1, yAxisIndex: 1, data: dd(b.nav), symbol: 'none', lineStyle: {width: 1, color: BENCH_COLOR}, tooltip: {show: false}},
     ],
-  }, narrow() ? 300 : 380);
-  const rows = [[`Risk level ${state.level}`, L.track.stats, L.track.avg_stocks], [b.name, b.stats, .6]];
-  $('#trackstats').innerHTML = `<div class="scroll-x"><table class="table"><thead><tr><th></th><th>Return a year</th><th>Volatility</th><th>Sharpe</th><th>Biggest fall</th><th>Worst 12 months</th><th>Avg in stocks</th></tr></thead>
-    <tbody>${rows.map(([n, s, k]) => `<tr><td>${esc(n)}</td><td>${pct(s.cagr)}</td><td>${pct(s.vol)}</td><td>${s.sharpe.toFixed(2)}</td><td>${pct(s.max_drawdown)}</td><td>${pct(s.worst_12m)}</td><td>${pct(k, 0)}</td></tr>`).join('')}</tbody></table></div>
-    <p class="note">Before each ETF launched, its returns are estimated, so early years of this test lean on estimates. Gray bands mark crises.</p>`;
+  }, narrow() ? 400 : 480);
+  const ms = L.track.stats, bs = b.stats, rows = [
+    ['Annualized return', pct(ms.cagr), pct(bs.cagr), signed(ms.cagr - bs.cagr)],
+    ['Annualized volatility', pct(ms.vol), pct(bs.vol), signed(ms.vol - bs.vol)],
+    ['Sharpe ratio', ms.sharpe.toFixed(2), bs.sharpe.toFixed(2), (ms.sharpe - bs.sharpe >= 0 ? '+' : '') + (ms.sharpe - bs.sharpe).toFixed(2)],
+    ['Max drawdown', pct(ms.max_drawdown), pct(bs.max_drawdown), signed(ms.max_drawdown - bs.max_drawdown)],
+    ['Worst 12 months', pct(ms.worst_12m), pct(bs.worst_12m), signed(ms.worst_12m - bs.worst_12m)],
+    ['Average equity weight', pct(L.track.avg_stocks, 0), '60%', ''],
+  ];
+  $('#trackstats').innerHTML = `<div class="scroll-x"><table class="table stats"><thead><tr><th></th><th>${esc(mName)}</th><th>${esc(b.name)}</th><th>Difference</th></tr></thead>
+    <tbody>${rows.map(r => `<tr><td>${r[0]}</td><td><b>${r[1]}</b></td><td>${r[2]}</td><td class="muted">${r[3]}</td></tr>`).join('')}</tbody></table></div>
+    <p class="note">Before each ETF launched, its returns are factor-model estimates, so the early years of this test rely partly on estimates. Shaded: crisis windows.</p>`;
 }
 
-function drawCrises() {
-  const L = SITE.levels[String(state.level)], b = SITE.benchmark;
-  const names = L.track.crises.map(c => c.name);
-  const rec = m => m === null ? 'not yet recovered' : `${m} months to recover`;
-  draw('crisis', {
-    grid: {left: 8, right: 16, top: 30, bottom: 8, containLabel: true},
-    legend: {top: 0, left: 0, textStyle: {color: '#6e6e73'}},
-    tooltip: {...TIP, trigger: 'axis', axisPointer: {type: 'shadow'}, formatter: ps => {
-      const i = ps[0].dataIndex, m = L.track.crises[i], x = b.crises[i];
-      return `<b>${esc(names[i])}</b><br>Risk level ${state.level}: ${pct(m.fall)} (low ${m.low}, ${rec(m.recovery_months)})<br>${esc(b.name)}: ${pct(x.fall)} (low ${x.low}, ${rec(x.recovery_months)})`;
-    }},
-    xAxis: {type: 'category', data: names, ...AXIS},
-    yAxis: {type: 'value', max: 0, ...AXIS, axisLabel: {color: '#6e6e73', formatter: v => Math.round(v * 100) + '%'}},
-    series: [
-      {name: `Risk level ${state.level}`, type: 'bar', data: L.track.crises.map(c => c.fall), itemStyle: {color: MODEL_COLOR, borderRadius: [0, 0, 4, 4]},
-        label: {show: true, position: 'bottom', formatter: p => pct(p.value, 0), color: '#424245', fontSize: 11}},
-      {name: b.name, type: 'bar', data: b.crises.map(c => c.fall), itemStyle: {color: BENCH_COLOR, borderRadius: [0, 0, 4, 4]},
-        label: {show: true, position: 'bottom', formatter: p => pct(p.value, 0), color: '#424245', fontSize: 11}},
-    ],
-  }, 300);
+function yearReturns(nav, dates) {
+  const out = {};
+  let prev = null, prevYear = null;
+  dates.forEach((d, i) => {
+    const y = d.slice(0, 4), last = i === dates.length - 1 || dates[i + 1].slice(0, 4) !== y;
+    if (!last) return;
+    if (prev !== null) out[y] = {r: nav[i] / prev - 1, partial: !d.endsWith('-12')};
+    prev = nav[i]; prevYear = y;
+  });
+  return out;
+}
+function drawCalendar() {
+  const L = SITE.levels[String(state.level)], b = bench(), d = SITE.track_dates;
+  const m = yearReturns(L.track.nav, d), k = yearReturns(b.nav, d), years = Object.keys(m);
+  const cell = (v, scale) => { const n = Math.round(v * 100); return `<td style="${divColor(v / scale)}">${n < 0 ? '−' + -n : n}</td>`; };
+  const row = (name, f, scale) => `<tr><th>${esc(name)}</th>${years.map(y => cell(f(y), scale)).join('')}</tr>`;
+  $('#cal').innerHTML = `<div class="scroll-x"><table class="cal"><thead><tr><th></th>${years.map(y => `<th>${m[y].partial ? y.slice(2) + '*' : "'" + y.slice(2)}</th>`).join('')}</tr></thead>
+    <tbody>${row('Level ' + state.level, y => m[y].r, .25)}${row(benchShort(), y => k[y].r, .25)}${row('Difference', y => m[y].r - k[y].r, .1)}</tbody></table></div>
+    <p class="note">Percent. Blue positive, red negative; the difference row uses a tighter scale. * year to date.</p>`;
 }
 
-function drawPhaseMix() {
-  const L = SITE.levels[String(state.level)], b = SITE.benchmark;
-  const keys = Object.keys(SITE.phase_labels);
-  const label = k => `${SITE.phase_labels[k]}\n${SITE.phase_months[k]} mo`;
-  draw('phasemix', {
-    grid: {left: 8, right: 16, top: 30, bottom: 8, containLabel: true},
-    legend: {top: 0, left: 0, textStyle: {color: '#6e6e73'}},
-    tooltip: {...TIP, trigger: 'axis', axisPointer: {type: 'shadow'}, formatter: ps => {
-      const k = keys[ps[0].dataIndex], m = L.phases[k], x = b.phases[k];
-      return `<b>${esc(SITE.phase_labels[k])}</b> (${SITE.phase_months[k]} months)<br>Risk level ${state.level}: ${signed(m.return)} a year, volatility ${pct(m.vol)}, worst month ${pct(m.worst_month)}<br>${esc(b.name)}: ${signed(x.return)} a year, worst month ${pct(x.worst_month)}`;
-    }},
-    xAxis: {type: 'category', data: keys.map(label), ...AXIS, axisLabel: {color: '#6e6e73', interval: 0, fontSize: narrow() ? 9 : 11}},
-    yAxis: {type: 'value', ...AXIS, axisLabel: {color: '#6e6e73', formatter: v => Math.round(v * 100) + '%'}},
-    series: [
-      {name: `Risk level ${state.level}`, type: 'bar', data: keys.map(k => L.phases[k]?.return ?? null), itemStyle: {color: MODEL_COLOR, borderRadius: 4}},
-      {name: b.name, type: 'bar', data: keys.map(k => b.phases[k]?.return ?? null), itemStyle: {color: BENCH_COLOR, borderRadius: 4}},
-    ],
-  }, 300);
+function drawStress() {
+  const L = SITE.levels[String(state.level)], b = bench(), a = state.amount;
+  $('#stress-sub').textContent = `Peak-to-trough loss inside each crisis window, walk-forward portfolio vs ${b.name}, and months from the trough back to the prior high.`;
+  const rec = m => m === null ? 'not yet' : m + ' mo';
+  $('#stress').innerHTML = `<div class="scroll-x"><table class="table"><thead><tr><th>Crisis</th><th>Level ${state.level}</th><th>Loss on ${short$(a)}</th><th>${esc(benchShort())}</th><th>Difference</th><th>Recovery</th><th>Benchmark recovery</th></tr></thead>
+    <tbody>${L.track.crises.map((c, i) => { const x = b.crises[i], diff = c.fall - x.fall;
+      return `<tr><td>${esc(c.name)}<div class="tiny">trough ${esc(c.low)}</div></td><td><span class="cellchip" style="${divColor(c.fall / .5)}">${pct(c.fall)}</span></td>
+        <td>${usd(c.fall * a)}</td><td>${pct(x.fall)}</td><td class="${diff >= 0 ? 'pos' : 'neg'}">${signed(diff)}</td><td>${rec(c.recovery_months)}</td><td>${rec(x.recovery_months)}</td></tr>`; }).join('')}</tbody></table></div>`;
 }
 
-function drawPhaseTickers() {
-  const held = SITE.levels[String(state.level)].weights, k = state.phase;
-  const rows = SITE.order.filter(t => SITE.tickers[t].phases[k]).map(t => ({t, v: SITE.tickers[t].phases[k].return, vol: SITE.tickers[t].phases[k].vol}))
-    .sort((a, b) => a.v - b.v);
-  draw('phasetickers', {
-    grid: {left: 8, right: 40, top: 8, bottom: 8, containLabel: true},
-    tooltip: {...TIP, trigger: 'item', formatter: p => {
-      const r = rows[p.dataIndex], x = SITE.tickers[r.t];
-      return `<b>${r.t}</b> · ${esc(x.name)}<br>${esc(SITE.phase_labels[k])}: ${signed(r.v)} a year, volatility ${pct(r.vol)}<br>${held[r.t] ? 'In this mix: ' + pct(held[r.t]) : 'Not in this mix'}`;
-    }},
-    xAxis: {type: 'value', ...AXIS, axisLabel: {color: '#6e6e73', formatter: v => Math.round(v * 100) + '%'}},
-    yAxis: {type: 'category', data: rows.map(r => r.t), ...AXIS, axisLabel: {color: '#424245', fontSize: 11,
-      formatter: t => held[t] ? `{b|${t}}` : t, rich: {b: {fontWeight: 700, color: '#1d1d1f'}}}},
-    series: [{type: 'bar', data: rows.map(r => ({value: r.v, itemStyle: {color: SITE.colors[r.t], opacity: held[r.t] ? 1 : .3,
-      borderRadius: r.v >= 0 ? [0, 4, 4, 0] : [4, 0, 0, 4]}})), barWidth: '62%',
-      label: {show: true, position: 'right', formatter: p => held[rows[p.dataIndex].t] ? pct(held[rows[p.dataIndex].t], 0) + ' held' : '', color: '#6e6e73', fontSize: 10}}],
-  }, rows.length * 22 + 30);
+function drawRegimes() {
+  const L = SITE.levels[String(state.level)], b = bench(), held = holdingsOf(state.level);
+  const keys = Object.keys(SITE.phase_labels).filter(k => k !== 'all');
+  const rows = ['all', ...keys].map(k => {
+    const m = L.phases[k], x = b.phases?.[k];
+    const ranked = held.filter(h => h.phases[k]).sort((p, q) => q.phases[k].return - p.phases[k].return);
+    return {k, m, x, best: ranked.slice(0, 2), worst: ranked.slice(-2).reverse()};
+  });
+  const chip = h => `<span class="chip">${h.t} <b class="${h.r >= 0 ? 'pos' : 'neg'}">${signed(h.r, 0)}</b></span>`;
+  $('#regimes').innerHTML = `<div class="scroll-x"><table class="table"><thead><tr><th>Regime</th><th>Months</th><th>Level ${state.level}</th><th>${esc(benchShort())}</th><th>Difference</th><th>Worst month</th><th>% months up</th><th class="left">Best holdings</th><th class="left">Worst holdings</th></tr></thead>
+    <tbody>${rows.map(r => { const diff = r.x ? r.m.return - r.x.return : null;
+      return `<tr${r.k === 'all' ? ' class="base"' : ''}><td>${esc(SITE.phase_labels[r.k])}</td><td>${SITE.phase_months[r.k]}</td>
+        <td><span class="cellchip" style="${divColor(r.m.return / .2)}">${signed(r.m.return)}</span></td><td>${r.x ? signed(r.x.return) : '–'}</td>
+        <td class="${diff >= 0 ? 'pos' : 'neg'}">${diff === null ? '–' : signed(diff)}</td><td>${pct(r.m.worst_month)}</td><td>${pct(r.m.up_share, 0)}</td>
+        <td class="left nowrap">${r.best.map(h => chip({t: h.t, r: h.phases[r.k].return})).join(' ')}</td>
+        <td class="left nowrap">${r.worst.map(h => chip({t: h.t, r: h.phases[r.k].return})).join(' ')}</td></tr>`; }).join('')}</tbody></table></div>
+    <p class="note">Regimes from FRED: NBER recessions; CPI up 4% or more over 12 months; Fed funds up or down 1 point or more over 12 months; US stocks 20% or more below their high.</p>`;
 }
 
 function drawForecast() {
   if (!PATHS || !$('#fan')) return;
   const a = state.amount || 10000, f = fan(state.level, state.horizon, a, 0);
   const T = state.horizon, end = f.p50.length - 1;
-  $('#fan-sub').textContent = `${usd(a)} invested today at risk level ${state.level}, no further saving. After ${T} year${T > 1 ? 's' : ''}: typically ${usd(f.p50[end])}; 1 in 20 futures end below ${usd(f.p5[end])}.`;
-  draw('fan', fanOption(f), narrow() ? 300 : 360);
+  $('#fan-sub').textContent = `${usd(a)} at risk level ${state.level}, no further contributions. After ${T} year${T > 1 ? 's' : ''}: median ${usd(f.p50[end])}, 5th percentile ${usd(f.p5[end])}, 95th percentile ${usd(f.p95[end])}.`;
+  draw('fan', fanOption(f), narrow() ? 300 : 340);
   $('#scen').innerHTML = scenarioTable(scenarioRows(state.level, T, a, 0, null), null);
 }
 
@@ -610,6 +654,9 @@ function neededYears(level, p) {
   return null;
 }
 
+function niceSteps(base, mults) {
+  return [...new Set(mults.map(m => Math.max(0, Math.round(base * m / 50) * 50)))].sort((a, b) => a - b);
+}
 function updatePlan() {
   if (!PATHS) return;
   const p = {...plan, initial: num(plan.initial, 0, 1e9, 0), monthly: num(plan.monthly, 0, 1e7, 0), goal: num(plan.goal, 1, 1e10, 1),
@@ -617,98 +664,81 @@ function updatePlan() {
     confidence: num(plan.confidence, 50, 95, 80)};
   const q = new URLSearchParams({view: 'plan', ...Object.fromEntries(Object.entries(plan).map(([k, v]) => [k, String(v)]))});
   history.replaceState(null, '', '?' + q);
+  const conf = p.confidence / 100, infl = y => p.goal * Math.pow(1 + p.inflation / 100, y);
   const {target, rows} = evaluateLevels(p), rec = choose(rows, p);
   const level = p.pick === 'auto' ? rec.level : Number(p.pick), row = rows.find(r => r.level === level);
-  const good = row.success >= p.confidence / 100, safe = row.fallRisk <= FALL_LIMIT_CHANCE;
-  const head = good && safe ? `<span class="good">On track.</span> ${chance(row.success)} chance of reaching your goal.`
-    : good ? `<span class="warn">Reachable, but bumpy.</span> ${chance(row.success)} chance, with a ${chance(row.fallRisk)} chance of a fall bigger than ${p.maxfall}%.`
-    : `<span class="bad">Not there yet.</span> ${chance(row.success)} chance of reaching your goal.`;
-  const reason = p.pick !== 'auto' ? 'You picked this level.' : rec.why === 'meets' ? `The safest level that reaches your goal with at least ${p.confidence}% confidence while keeping a fall bigger than ${p.maxfall}% unlikely (${Math.round(FALL_LIMIT_CHANCE * 100)}% chance or less).`
-    : rec.why === 'best' ? `No level reaches ${p.confidence}% confidence within your fall limit, so this is the level with the best odds that stays within it.`
-    : `Every level has more than a ${Math.round(FALL_LIMIT_CHANCE * 100)}% chance of a fall bigger than ${p.maxfall}%, so this is the safest one. Consider a longer horizon or a higher fall limit.`;
+  const good = row.success >= conf, safe = row.fallRisk <= FALL_LIMIT_CHANCE;
+  const head = good && safe ? `<span class="good">On track.</span> ${chance(row.success)} probability of reaching the goal.`
+    : good ? `<span class="warn">Reachable, with more risk than you set.</span> ${chance(row.success)} probability; ${chance(row.fallRisk)} chance of a drawdown beyond ${p.maxfall}%.`
+    : `<span class="bad">Below target.</span> ${chance(row.success)} probability of reaching the goal.`;
+  const reason = p.pick !== 'auto' ? 'Risk level chosen by you.' : rec.why === 'meets' ? `Lowest risk level that reaches ${p.confidence}% probability while keeping the chance of a drawdown beyond ${p.maxfall}% at or below ${Math.round(FALL_LIMIT_CHANCE * 100)}%.`
+    : rec.why === 'best' ? `No level reaches ${p.confidence}% within your drawdown limit; this is the highest-probability level inside it.`
+    : `Every level exceeds your drawdown limit, so this is the lowest-risk level. Consider a longer horizon or a higher limit.`;
   const f = fan(level, p.years, p.initial, p.monthly), paid = p.initial + p.monthly * 12 * p.years;
 
   const ways = [];
   if (!good) {
     const m = neededMonthly(level, p, target), y = neededYears(level, p);
-    const better = rows.filter(r => r.success >= p.confidence / 100);
-    if (m !== null) ways.push(['Save more', usd(m) + ' a month', `instead of ${usd(p.monthly)}, at risk level ${level}.`, {monthly: m}]);
-    if (y !== null) ways.push(['Give it longer', y + ' years', `instead of ${p.years}, saving the same.`, {years: y}]);
-    if (better.length) ways.push(['Take more risk', 'Level ' + better[0].level, `${chance(better[0].fallRisk)} chance of a fall over ${p.maxfall}%.`, {pick: String(better[0].level)}]);
-    if (!ways.length) ways.push(['Lower the goal', usd(row.median / Math.pow(1 + p.inflation / 100, p.years)), 'is the typical outcome in today\'s money.', {goal: Math.round(row.median / Math.pow(1 + p.inflation / 100, p.years) / 1000) * 1000}]);
+    const better = rows.filter(r => r.success >= conf);
+    if (m !== null) ways.push(['Contribute more', usd(m) + ' / month', `instead of ${usd(p.monthly)}, at level ${level}.`, {monthly: m}]);
+    if (y !== null) ways.push(['Extend horizon', y + ' years', `instead of ${p.years}, same contributions.`, {years: y}]);
+    if (better.length) ways.push(['Take more risk', 'Level ' + better[0].level, `${chance(better[0].fallRisk)} chance of a drawdown beyond ${p.maxfall}%.`, {pick: String(better[0].level)}]);
+    if (!ways.length) ways.push(['Lower the goal', usd(row.median / Math.pow(1 + p.inflation / 100, p.years)), 'median outcome in today\'s dollars.', {goal: Math.round(row.median / Math.pow(1 + p.inflation / 100, p.years) / 1000) * 1000}]);
   }
+
+  // What-if grid: monthly contribution x horizon at the chosen level.
+  const months = niceSteps(p.monthly || 500, p.monthly ? [.5, .75, 1, 1.25, 1.5, 2, 2.5] : [0, .2, .5, 1, 1.5, 2, 3]);
+  if (!months.includes(p.monthly)) { months.push(p.monthly); months.sort((a, b) => a - b); }
+  const horizons = [...new Set([p.years - 10, p.years - 5, p.years - 2, p.years, p.years + 2, p.years + 5, p.years + 10].filter(y => y >= 1 && y <= 30))].sort((a, b) => a - b);
+  const grid = months.map(mo => horizons.map(y => successAt(level, y, p.initial, mo, infl(y))));
 
   $('#plan-out').innerHTML = `
   <div class="card verdict"><span class="pill">Risk level ${level} · ${LEVEL_NAMES[level]}</span><h2>${head}</h2>
     <p class="sub">${esc(reason)}</p>
-    <div class="pair"><div><small>Goal in future dollars</small><div class="big">${usd(target)}</div><small>${usd(p.goal)} today, ${p.inflation}% inflation</small></div>
-      <div><small>Typical outcome</small><div class="big">${usd(row.median)}</div><small>You put in ${usd(paid)}</small></div></div>
-    ${ways.length ? `<h3 class="mt">Ways to get to ${p.confidence}%</h3><div class="ways">${ways.map((w, i) => `<div class="way"><span class="tag">${w[0]}</span><strong>${w[1]}</strong><p>${esc(w[2])}</p>
-      <button class="btn secondary" data-way="${i}">Try this</button></div>`).join('')}</div>` : ''}</div>
+    <div class="pair"><div><small>Goal in future dollars</small><div class="big">${usd(target)}</div><small>${usd(p.goal)} today at ${p.inflation}% inflation</small></div>
+      <div><small>Median outcome</small><div class="big">${usd(row.median)}</div><small>Contributed ${usd(paid)}</small></div></div>
+    ${ways.length ? `<h3 class="mt">Ways to reach ${p.confidence}%</h3><div class="ways">${ways.map((w, i) => `<div class="way"><span class="tag">${w[0]}</span><strong>${w[1]}</strong><p>${esc(w[2])}</p>
+      <button class="btn secondary" data-way="${i}">Apply</button></div>`).join('')}</div>` : ''}</div>
 
-  <div class="card"><h2>Your odds at every risk level</h2><p class="sub">Click a bar to pick that level. Blue: chance of reaching the goal. Gray: chance of a fall bigger than ${p.maxfall}% along the way.</p>
-    <div id="levels" class="chart"></div></div>
+  <div class="card"><h2>How to adjust</h2><p class="sub">Probability of reaching ${usd(p.goal)} (today's dollars) at risk level ${level}, by monthly contribution and horizon. Blue cells meet your ${p.confidence}% target. Click a cell to apply it.</p>
+    <div class="scroll-x"><table class="heat"><thead><tr><th>Monthly</th>${horizons.map(y => `<th${y === p.years ? ' class="cur"' : ''}>${y}Y</th>`).join('')}</tr></thead>
+      <tbody>${months.map((mo, i) => `<tr><th${mo === p.monthly ? ' class="cur"' : ''}>${usd(mo)}</th>${horizons.map((y, j) => {
+        const s = grid[i][j], here = mo === p.monthly && y === p.years;
+        return `<td class="hcell${here ? ' here' : ''}" data-mo="${mo}" data-y="${y}" style="${vsTarget(s, conf)}">${chance(s)}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>
+    <p class="note">Outlined: your current plan. Goal grows with inflation for longer horizons.</p></div>
 
-  <div class="card"><h2>Range of outcomes</h2><p class="sub">Risk level ${level}. Half of the futures end above the blue line; 1 in 20 ends below the lower edge.</p><div id="pfan" class="chart"></div></div>
+  <div class="card"><h2>Risk level comparison</h2><p class="sub">Your inputs at every risk level. Click a row to use that level.</p>
+    <div class="scroll-x"><table class="table levels"><thead><tr><th>Level</th><th class="left">Profile</th><th>P(reach goal)</th><th>Median</th><th>5th percentile</th><th>P(drawdown &gt; ${p.maxfall}%)</th><th>Equity</th></tr></thead>
+    <tbody>${rows.map(r => { const lo = quantile(simulate(r.level, p.years, p.initial, p.monthly).w, .05);
+      return `<tr class="lvrow${r.level === level ? ' sel' : ''}" data-level="${r.level}"><td><b>${r.level}</b></td>
+        <td class="left">${LEVEL_NAMES[r.level]}${r.level === rec.level ? ' <span class="badge good">Suggested</span>' : ''}</td>
+        <td><span class="cellchip" style="${vsTarget(r.success, conf)}">${chance(r.success)}</span></td><td>${usd(r.median)}</td><td>${usd(lo)}</td>
+        <td><span class="cellchip" style="${r.fallRisk > FALL_LIMIT_CHANCE ? divColor(-Math.min(1, r.fallRisk / .6)) : ''}">${chance(r.fallRisk)}</span></td>
+        <td>${pct(SITE.levels[String(r.level)].sleeves.equity, 0)}</td></tr>`; }).join('')}</tbody></table></div></div>
 
-  <div class="card"><h2>What if I save a different amount?</h2><p class="sub">Chance of reaching ${usd(p.goal)} (today's money) at risk level ${level}, by monthly saving and horizon.</p><div id="whatif" class="chart"></div></div>
+  <div class="card"><h2>Range of outcomes</h2><p class="sub">Risk level ${level}. Median, 5th and 95th percentiles of ${SITE.paths.paths} simulated paths.</p><div id="pfan" class="chart"></div></div>
 
-  <div class="card"><h2>Stress tests</h2><p class="sub">Your plan at risk level ${level} if the next years look like past economic phases.</p>${scenarioTable(scenarioRows(level, p.years, p.initial, p.monthly, target), target)}</div>
+  <div class="card"><h2>Forward stress scenarios</h2><p class="sub">Your plan at risk level ${level} if the next years resemble past economic regimes.</p>${scenarioTable(scenarioRows(level, p.years, p.initial, p.monthly, target), target)}</div>
 
-  <div class="card"><h2>How to buy it</h2><p class="sub">Orders for ${usd(p.initial)} today and ${usd(p.monthly)} every month at risk level ${level}.</p>
+  <div class="card"><h2>Implementation</h2><p class="sub">Orders for ${usd(p.initial)} today and ${usd(p.monthly)} each month at risk level ${level}.</p>
     <div id="orders"></div>
     <ol class="steps">
-      <li>Open a brokerage account that offers commission-free ETFs and fractional shares (most large US brokers do). Use a tax-advantaged account (IRA, 401(k) brokerage window) first if you have room.</li>
-      <li>Buy each ETF by ticker for the dollar amount in "Buy now". With fractional shares you can buy exact dollar amounts.</li>
-      <li>Set up an automatic monthly investment with the "Each month" amounts, or put the whole monthly amount into the fund that is furthest below its weight.</li>
-      <li>Once a year, or when a sleeve drifts more than 5 points from its target, rebalance back to the weights. Use the Holdings page to check drift.</li>
+      <li>Use a brokerage account with commission-free ETFs and fractional shares. Fill tax-advantaged accounts (IRA, 401(k) brokerage window) first.</li>
+      <li>Buy each ETF by dollar amount ("Buy now").</li>
+      <li>Automate the monthly amounts, or direct each month's contribution to the most underweight fund.</li>
+      <li>Rebalance annually, or when an asset class drifts more than 5 points from target. Track drift on the Holdings page.</li>
     </ol>
     <div class="actions"><button class="btn primary" id="save-target">Save as my target for Holdings</button><span class="status" id="save-status"></span></div>
-    <p class="note">RiskPath does not place trades or connect to a broker. Check each fund's fees, taxes and your own situation before investing.</p></div>`;
+    <p class="note">RiskPath does not place trades or connect to a broker. Check fees, taxes and your own situation before investing.</p></div>`;
 
   $('#orders').innerHTML = holdingsTable(level, p.initial, p.monthly);
   bindHoldingRows($('#orders'));
-  $('#plan-out').querySelectorAll('[data-way]').forEach(b => b.addEventListener('click', () => {
-    const change = ways[Number(b.dataset.way)][3];
-    Object.assign(plan, change);
-    for (const [k, v] of Object.entries(change)) { const el = $('#p-' + k); if (el) el.value = v; }
-    updatePlan();
-  }));
+  const apply = change => { Object.assign(plan, change); for (const [k, v] of Object.entries(change)) { const el = $('#p-' + k); if (el) el.value = v; } updatePlan(); };
+  $('#plan-out').querySelectorAll('[data-way]').forEach(b => b.addEventListener('click', () => apply(ways[Number(b.dataset.way)][3])));
+  $('#plan-out').querySelectorAll('.hcell').forEach(c => c.addEventListener('click', () => apply({monthly: Number(c.dataset.mo), years: Number(c.dataset.y)})));
+  $('#plan-out').querySelectorAll('.lvrow').forEach(r => r.addEventListener('click', () => apply({pick: r.dataset.level})));
   $('#save-target').addEventListener('click', () => saveTarget(level, p, good && safe));
-
-  const levels = rows.map(r => r.level);
-  draw('levels', {
-    grid: {left: 8, right: 16, top: 30, bottom: 26, containLabel: true},
-    legend: {top: 0, left: 0, textStyle: {color: '#6e6e73'}},
-    tooltip: {...TIP, trigger: 'axis', axisPointer: {type: 'shadow'}, formatter: ps => {
-      const r = rows[ps[0].dataIndex];
-      return `<b>Risk level ${r.level}</b> · ${LEVEL_NAMES[r.level]}<br>Chance of reaching goal: <b>${chance(r.success)}</b><br>Chance of a fall over ${p.maxfall}%: ${chance(r.fallRisk)}<br>Typical outcome: ${usd(r.median)}`;
-    }},
-    xAxis: {type: 'category', data: levels.map(String), name: 'Risk level', nameLocation: 'middle', nameGap: 26, ...AXIS},
-    yAxis: {type: 'value', max: 1, ...AXIS, axisLabel: {color: '#6e6e73', formatter: v => Math.round(v * 100) + '%'}},
-    series: [
-      {name: 'Reach goal', type: 'bar', data: rows.map(r => ({value: r.success, itemStyle: {color: r.level === level ? '#0a4fa3' : '#257de0', opacity: r.fallRisk > FALL_LIMIT_CHANCE ? .45 : 1}})),
-        itemStyle: {borderRadius: [4, 4, 0, 0]}, markLine: {symbol: 'none', silent: true, lineStyle: {color: '#167a53'}, label: {formatter: p.confidence + '%', color: '#167a53', position: 'insideEndTop'}, data: [{yAxis: p.confidence / 100}]}},
-      {name: `Fall over ${p.maxfall}%`, type: 'bar', data: rows.map(r => r.fallRisk), itemStyle: {color: '#c9c9ce', borderRadius: [4, 4, 0, 0]}},
-    ],
-  }, 300)?.on('click', e => { plan.pick = String(levels[e.dataIndex]); $('#p-pick').value = plan.pick; updatePlan(); });
-
-  draw('pfan', fanOption(f, {paid: true, goal: target}), narrow() ? 300 : 360);
-
-  const top = Math.max(1000, Math.ceil(Math.max(p.monthly * 2.5, 500) / 100) * 100), xs = Array.from({length: 21}, (_, i) => Math.round(top * i / 20));
-  const horizons = [...new Set([Math.max(1, p.years - 5), p.years, Math.min(30, p.years + 5)])];
-  draw('whatif', {
-    grid: {left: 8, right: 16, top: 30, bottom: 26, containLabel: true},
-    legend: {top: 0, left: 0, textStyle: {color: '#6e6e73'}},
-    tooltip: {...TIP, trigger: 'axis', valueFormatter: v => chance(v), axisPointer: {type: 'line'}},
-    xAxis: {type: 'category', data: xs.map(x => usd(x)), name: 'Monthly saving', nameLocation: 'middle', nameGap: 28, boundaryGap: false, ...AXIS},
-    yAxis: {type: 'value', max: 1, ...AXIS, axisLabel: {color: '#6e6e73', formatter: v => Math.round(v * 100) + '%'}},
-    series: horizons.map((y, i) => ({name: `${y} years`, type: 'line', smooth: true, symbol: 'circle', symbolSize: 5, showSymbol: false,
-      lineStyle: {width: y === p.years ? 3 : 1.5, color: ['#9ab7dd', '#257de0', '#0a4fa3'][horizons.length === 1 ? 1 : i]},
-      itemStyle: {color: ['#9ab7dd', '#257de0', '#0a4fa3'][horizons.length === 1 ? 1 : i]},
-      data: xs.map(x => successAt(level, y, p.initial, x, p.goal * Math.pow(1 + p.inflation / 100, y))),
-      markLine: y === p.years ? {symbol: 'none', silent: true, lineStyle: {color: '#167a53'}, label: {formatter: p.confidence + '%', color: '#167a53', position: 'insideEndTop'}, data: [{yAxis: p.confidence / 100}]} : undefined})),
-  }, 300);
+  draw('pfan', fanOption(f, {paid: true, goal: target}), narrow() ? 300 : 340);
 }
 
 function saveTarget(level, p, verified) {
