@@ -28,3 +28,5 @@ jobs:
       - run: python -m pip install -r riskpath_quant/requirements.txt matplotlib==3.9.2 yfinance
       - name: Download ETF prices (private) and public factors
         run: cd riskpath_quant && python etf_data.py
+      - name: Backfill each ETF to 1990 with a factor model (private), publish fit table
+        run: cd riskpath_quant && python backfill.py
