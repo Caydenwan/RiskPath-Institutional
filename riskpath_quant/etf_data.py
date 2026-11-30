@@ -81,7 +81,7 @@ def fetch_factors() -> pd.DataFrame:
     cpi = parse_fred_monthly(raw['CPIAUCSL'].decode())
     usd_old = month_end_values(parse_fred(raw['DTWEXM'].decode()))       # daily series -> month end
     usd_new = month_end_values(parse_fred(raw['DTWEXBGS'].decode()))
-    usd = pd.concat([usd_old.pct_change().loc[:'2005-12'], usd_new.pct_change().loc['2006-01':]])
+    usd = pd.concat([usd_old.pct_change().loc[:'2006-01'], usd_new.pct_change().loc['2006-02':]])   # new index starts Jan 2006
 
     rf = us['RF']
     for name, series in {'us': us, 'mom': mom, 'dev': dev, 'em': em, 'ind': ind, 'baa': baa, 'cpi': cpi, 'usd': usd}.items():
