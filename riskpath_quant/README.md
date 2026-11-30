@@ -8,6 +8,7 @@ Python code behind the website and the long-history study. One dataset: monthly 
 python -m pip install -r requirements.txt matplotlib
 python -m pytest -q                 # numerical tests
 python long_history_study.py        # walk-forward, risk-matched test, calibration, report
+python site_data.py                 # website data and browser engine copies
 python long_history_data.py         # optional: rebuild the dataset from the sources (needs internet)
 ```
 
@@ -17,6 +18,8 @@ python long_history_data.py         # optional: rebuild the dataset from the sou
 |---|---|
 | [long_history_data.py](long_history_data.py) | Downloads Ken French and FRED data, builds the fund proxies, checks them against published TSP returns, splices, writes `data/` |
 | [long_history_study.py](long_history_study.py) | Out-of-sample study and report in `long_history_outputs/` |
+| [site_data.py](site_data.py) | Precomputes `web/data/site.json` (Overview, Model dashboard, default plan) and copies engine modules to `web/py/` |
+| [web_api.py](web_api.py) | `plan()`: the function the Plan page runs in Pyodide |
 | [estimation.py](estimation.py) | Window blend, Ledoit-Wolf correlation shrinkage, Black-Litterman expected returns |
 | [public_research.py](public_research.py) | Five-fund allocator used by the website |
 | [personal.py](personal.py) | Risk score to risk aversion mapping |

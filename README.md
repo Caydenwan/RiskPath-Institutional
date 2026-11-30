@@ -2,7 +2,7 @@
 
 **Goal-based portfolio planning and multi-asset allocation, tested out of sample on 36 years of data.**
 
-[Findings](https://riskpath-workbench.vercel.app/) · [Portfolio](https://riskpath-workbench.vercel.app/?view=portfolio) · [Research](https://riskpath-workbench.vercel.app/?view=research) · [Long-history study](riskpath_quant/long_history_outputs/long_history_research.md) · [Numerical tests](https://github.com/Caydenwan/RiskPath-Institutional/actions/workflows/riskpath-regression.yml)
+[Overview](https://riskpath-workbench.vercel.app/) · [Plan](https://riskpath-workbench.vercel.app/?view=plan) · [Model](https://riskpath-workbench.vercel.app/?view=model) · [Long-history study](riskpath_quant/long_history_outputs/long_history_research.md) · [Numerical tests](https://github.com/Caydenwan/RiskPath-Institutional/actions/workflows/riskpath-regression.yml)
 
 ## Question
 
@@ -71,7 +71,7 @@ Full tables, crisis drawdowns and current allocations: [long_history_research.md
 
 ## One dataset, real market data only
 
-The site and the study use only the dataset above. Earlier options (a private 28-ETF feed with an API key, CSV upload, synthetic demo data and the synthetic institutional experiment) were removed to keep one consistent, checkable source; they are preserved on the `archive/etf-api-institutional-ui` branch. The **Holdings** page, which compares your own positions with a saved target in your browser, is still available.
+The site and the study use only the dataset above. Earlier options (a private 28-ETF feed with an API key, CSV upload, synthetic demo data and the synthetic institutional experiment) were removed to keep one consistent, checkable source; they are preserved on the `archive/etf-api-institutional-ui` branch. The site has four pages: **Overview** (how the model works and how well), **Plan** (goal check, runs the Python engine in the browser), **Model** (precomputed dashboard for every risk level and horizon) and **Holdings** (compare your positions with a saved plan, stored only in your browser).
 
 ## Limitations
 
@@ -84,6 +84,7 @@ cd riskpath_quant
 python -m pip install -r requirements.txt matplotlib
 python -m pytest -q                 # numerical tests
 python long_history_study.py        # uses data/long_history_returns.csv
+python site_data.py                 # rebuild web/data/site.json and web/py/
 python long_history_data.py         # optional: re-download sources (needs internet)
 ```
 
@@ -95,7 +96,9 @@ python long_history_data.py         # optional: re-download sources (needs inter
 | [public_research.py](riskpath_quant/public_research.py) | Five-fund allocator |
 | [goal_planner.py](riskpath_quant/goal_planner.py) | Goal search with bootstrap screening and confirmation |
 | [forecast.py](riskpath_quant/forecast.py) | Block-bootstrap wealth simulation |
-| [web/](web/) | Browser app (Python in the browser via Pyodide) |
+| [site_data.py](riskpath_quant/site_data.py) | Precomputes the Overview and the Model dashboard for every risk level and horizon |
+| [web_api.py](riskpath_quant/web_api.py) | The Plan function the site runs in the browser (Pyodide) |
+| [web/](web/) | Website: `index.html`, `app.js`, `styles.css`, `worker.js`; data in `web/data/site.json` |
 | [legacy/](legacy/) | Original notebook version |
 
 **Author:** Yunhao (Cayden) Wan

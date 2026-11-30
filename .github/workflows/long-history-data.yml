@@ -12,6 +12,9 @@ on:
       - riskpath_quant/estimation.py
       - riskpath_quant/public_research.py
       - riskpath_quant/personal.py
+      - riskpath_quant/goal_planner.py
+      - riskpath_quant/site_data.py
+      - riskpath_quant/web_api.py
       - .github/workflows/long-history-data.yml
 permissions:
   contents: write
@@ -32,13 +35,13 @@ jobs:
         run: python riskpath_quant/long_history_data.py
       - name: Run long-history study
         run: cd riskpath_quant && python long_history_study.py
-      - name: Embed public data in the web app
-        run: node tools/embed-public-data.mjs
+      - name: Precompute website data and copy the browser engine
+        run: cd riskpath_quant && python site_data.py
       - name: Commit refreshed data and results
         shell: bash
         run: |
           set -euo pipefail
-          git add riskpath_quant/data riskpath_quant/long_history_outputs web/public-long-history-returns.csv web/index.html
+          git add riskpath_quant/data riskpath_quant/long_history_outputs web/public-long-history-returns.csv web/data web/py
           if git diff --cached --quiet; then
             echo 'No changes.'
           else
