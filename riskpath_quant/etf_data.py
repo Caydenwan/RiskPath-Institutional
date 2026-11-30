@@ -79,11 +79,14 @@ def fetch_factors() -> pd.DataFrame:
     y = {k: month_end_values(parse_fred(raw[k].decode())) for k in ('DGS2', 'DGS7', 'DGS10')}
     baa = parse_fred_monthly(raw['BAA'].decode()) / 100           # monthly average yield, percent -> decimal
     cpi = parse_fred_monthly(raw['CPIAUCSL'].decode())
-    usd_old = parse_fred_monthly(raw['DTWEXM'].decode())
-    usd_new = parse_fred_monthly(raw['DTWEXBGS'].decode())
+    usd_old = month_end_values(parse_fred(raw['DTWEXM'].decode()))       # daily series -> month end
+    usd_new = month_end_values(parse_fred(raw['DTWEXBGS'].decode()))
     usd = pd.concat([usd_old.pct_change().loc[:'2005-12'], usd_new.pct_change().loc['2006-01':]])
 
     rf = us['RF']
+    for name, series in {'us': us, 'mom': mom, 'dev': dev, 'em': em, 'ind': ind, 'baa': baa, 'cpi': cpi, 'usd': usd}.items():
+        if not series.index.is_unique:
+            raise ValueError(f'{name}: duplicate months')
     f = pd.DataFrame({
         'MKT': us['Mkt-RF'], 'SMB': us['SMB'], 'HML': us['HML'], 'MOM': mom.iloc[:, 0],
         'DEV': dev['Mkt-RF'], 'EM': em['Mkt-RF'], 'REIT': ind['RlEst'] - rf,
