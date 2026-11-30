@@ -58,27 +58,28 @@ html = replaceBetween(html, '<!--public-data-note-->', '<!--/public-data-note-->
 // 2. Findings band
 const out = 'riskpath_quant/long_history_outputs/';
 let findings = '';
-if (['sample_comparison.csv', 'forecast_calibration.csv', 'walk_forward.csv'].every(f => exists(out + f))) {
+if (['sample_comparison.csv', 'forecast_calibration_detail.csv', 'risk_matched.csv'].every(f => exists(out + f))) {
   const sample = Object.fromEntries(parseCsv(read(out + 'sample_comparison.csv')).map(r => [r.fund, r]));
-  const calib = parseCsv(read(out + 'forecast_calibration.csv'));
-  const wf = parseCsv(read(out + 'walk_forward.csv'));
-  const shortKey = Object.keys(sample.TSP_C).find(k => k.startsWith('last_') && k.endsWith('_mean_ann'));
-  const cal3 = label => calib.find(r => r.horizon_years === '3' && r.training.startsWith(label));
-  const bl = wf.find(r => r.strategy === 'Black-Litterman, score 50');
-  const old = wf.find(r => r.strategy === 'Sample means (previous model), score 50');
+  const detail = parseCsv(read(out + 'forecast_calibration_detail.csv'))
+    .filter(r => r.years === '1' && r.training.startsWith('All'));
+  const misses = detail.filter(r => r.below === 'True').map(r => Number(r.origin.slice(0, 4)) + 1);
+  const matched = parseCsv(read(out + 'risk_matched.csv')).filter(r => Number(r.target_vol) === 0.08);
+  const bl = matched.find(r => r.estimator === 'Black-Litterman');
+  const sm = matched.find(r => r.estimator === 'Sample means');
+  const shortKey = 'published_window_mean_ann';
   const tiles = [
     ['The 2019–2026 window was unusual',
-      `US equity (C) ${pct(sample.TSP_C[shortKey])}/yr vs ${pct(sample.TSP_C.full_mean_ann)} over the full sample; ` +
-      `bonds (F) ${pct(sample.TSP_F[shortKey])} vs ${pct(sample.TSP_F.full_mean_ann)}.`],
-    ['Forecast bands now cover crises',
-      `3-year 90% band held the realized outcome ${pct(cal3('Last').inside_5_95, 0)} of the time when trained on 81 months, ` +
-      `${pct(cal3('All').inside_5_95, 0)} with full history.`],
-    ['Black-Litterman, tested out of sample',
-      `Score 50, walk-forward since ${monthName(rows[60].date)}: max drawdown ${pct(bl.max_drawdown)} and Sharpe ${Number(bl.sharpe).toFixed(2)}, ` +
-      `vs ${pct(old.max_drawdown)} and ${Number(old.sharpe).toFixed(2)} with sample means.`],
+      `US equity (C) returned ${pct(sample.TSP_C[shortKey])}/yr in the published TSP months vs ${pct(sample.TSP_C.full_mean_ann)} over the full sample; ` +
+      `bonds (F) ${pct(sample.TSP_F[shortKey])} vs ${pct(sample.TSP_F.full_mean_ann)}. Models trained on it alone chase that run.`],
+    ['Black-Litterman vs sample means, same risk',
+      `At an 8% volatility target, walk-forward since ${monthName(rows[60].date)}: Sharpe ${Number(bl.sharpe).toFixed(2)} vs ${Number(sm.sharpe).toFixed(2)}, ` +
+      `turnover ${pct(bl.annual_turnover, 0)} vs ${pct(sm.annual_turnover, 0)} a year.`],
+    ['Known gap: crash tails',
+      `1-year outcomes fell below the forecast 5th percentile in ${misses.length} of ${detail.length} years (${misses.join(', ')}), ` +
+      'about 1 in 20 expected. Block resampling understates how losses cluster.'],
   ];
   const study = 'https://github.com/Caydenwan/RiskPath-Institutional/blob/main/riskpath_quant/long_history_outputs/long_history_research.md';
-  findings = '<section class="rp-findings" aria-label="Research findings"><style>' +
+  findings = '<style>' +
     '.rp-findings{background:#fff;border:1px solid #e6e6eb;border-radius:22px;padding:22px 24px;margin:0 0 30px}' +
     '.rp-findings h2{font-size:20px;letter-spacing:-.02em;margin:4px 0 14px}' +
     '.rp-findings .rp-f-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}' +
@@ -86,8 +87,9 @@ if (['sample_comparison.csv', 'forecast_calibration.csv', 'walk_forward.csv'].ev
     '.rp-findings .rp-f strong{display:block;color:#1d1d1f;font-size:14px;margin-bottom:4px}' +
     '.rp-findings .rp-f-links{font-size:13px;margin-top:12px}.rp-findings .rp-f-links a{margin-right:16px}' +
     '@media(max-width:850px){.rp-findings .rp-f-grid{grid-template-columns:1fr}}</style>' +
+    '<section class="rp-findings" aria-label="Research findings">' +
     `<div class="sectionLabel">Research summary · ${rows.length} months of data</div>` +
-    `<h2>Goal planning and allocation, validated on ${Math.floor(rows.length / 12)} years of history</h2><div class="rp-f-grid">` +
+    `<h2>Tested out of sample on ${Math.floor(rows.length / 12)} years of data</h2><div class="rp-f-grid">` +
     tiles.map(([t, b]) => `<div class="rp-f"><strong>${esc(t)}</strong>${esc(b)}</div>`).join('') +
     `</div><div class="rp-f-links"><a href="${study}" target="_blank" rel="noopener">Full study ↗</a>` +
     '<a href="https://github.com/Caydenwan/RiskPath-Institutional#readme" target="_blank" rel="noopener">Methodology ↗</a></div></section>';

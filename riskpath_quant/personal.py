@@ -20,7 +20,7 @@ def personal_reference():
 # near 4% and equity variance near 0.028, the unconstrained equity share w = excess /
 # (lambda * variance) is roughly 0.8 x score / 100. So score 50 is about a 40/60 investor
 # and score 100 reaches the 80% equity ceiling. Illustrative, not a suitability test.
-RISK_TOLERANCE_SCALE = 1.4
+RISK_TOLERANCE_SCALE = 2.0
 
 
 def preference(score, years):

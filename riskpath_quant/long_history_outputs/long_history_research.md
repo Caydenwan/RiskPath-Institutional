@@ -5,15 +5,15 @@ Sample: Jul 1990 to Sep 2026, 435 months
 (81 published TSP months, the rest public proxies).
 Data sources and proxy construction: see `long_history_data.py` and `data/long_history_provenance.json`.
 
-## 1. The 81-month TSP window is not a typical period
+## 1. The published TSP window (Dec 2019 onward) is not a typical period
 
-| fund | full_mean_ann | full_vol_ann | full_max_drawdown | full_worst_12m | last_81m_mean_ann | last_81m_vol_ann | last_81m_max_drawdown | last_81m_worst_12m |
+| fund | full_mean_ann | full_vol_ann | full_max_drawdown | full_worst_12m | published_window_mean_ann | published_window_vol_ann | published_window_max_drawdown | published_window_worst_12m |
 |---|---|---|---|---|---|---|---|---|
-| TSP_G | 4.0% | 0.6% | 0.0% | 0.8% | 3.2% | 0.4% | 0.0% | 0.8% |
-| TSP_F | 4.7% | 5.7% | -16.7% | -15.4% | 0.6% | 5.9% | -16.7% | -15.4% |
-| TSP_C | 11.7% | 15.0% | -50.3% | -42.6% | 15.6% | 16.8% | -23.9% | -18.1% |
-| TSP_S | 12.4% | 19.4% | -54.1% | -43.6% | 12.5% | 22.5% | -33.0% | -29.8% |
-| TSP_I | 7.6% | 16.4% | -55.9% | -49.8% | 11.4% | 17.2% | -27.4% | -25.3% |
+| TSP_G | 4.0% | 0.6% | 0.0% | 0.8% | 3.1% | 0.4% | 0.0% | 0.8% |
+| TSP_F | 4.7% | 5.7% | -16.7% | -15.4% | 1.0% | 5.8% | -16.7% | -15.4% |
+| TSP_C | 11.7% | 15.0% | -50.3% | -42.6% | 16.2% | 16.8% | -23.9% | -18.1% |
+| TSP_S | 12.4% | 19.4% | -54.1% | -43.6% | 13.6% | 22.3% | -33.0% | -29.8% |
+| TSP_I | 7.6% | 16.4% | -55.9% | -49.8% | 12.4% | 17.2% | -27.4% | -25.3% |
 
 
 ## 2. Proxy quality on the overlap with published TSP returns
@@ -32,15 +32,38 @@ Data sources and proxy construction: see `long_history_data.py` and `data/long_h
 First out-of-sample month: Jul 1995. Quarterly rebalancing, 15 bp per unit traded,
 weights from data available before each month only. Sharpe uses one-month T-bills.
 
+### 3a. Same risk, different expected-return estimator
+
+Each month-end rebalance maximizes expected return subject to the same ex-ante volatility
+target, covariance, caps and 80% equity ceiling. Only the expected-return estimate differs,
+so this isolates whether Black-Litterman forecasts returns better than trailing sample means.
+
+| target_vol | estimator | cagr | vol | sharpe | max_drawdown | es95_monthly | annual_turnover | avg_equity | avg_G | avg_F |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 4.0% | Black-Litterman | 5.6% | 4.4% | 0.74 | -10.6% | 2.7% | 34.0% | 25.8% | 42.0% | 32.2% |
+| 4.0% | Sample means | 5.2% | 4.4% | 0.65 | -11.6% | 2.7% | 65.1% | 24.7% | 41.0% | 34.3% |
+| 8.0% | Black-Litterman | 7.8% | 8.7% | 0.64 | -28.4% | 5.7% | 29.8% | 53.5% | 7.0% | 39.5% |
+| 8.0% | Sample means | 7.0% | 8.5% | 0.56 | -29.5% | 5.6% | 69.6% | 52.0% | 9.6% | 38.4% |
+| 12.0% | Black-Litterman | 9.1% | 12.5% | 0.58 | -41.0% | 8.0% | 31.4% | 75.9% | 3.2% | 20.9% |
+| 12.0% | Sample means | 8.0% | 11.7% | 0.52 | -37.6% | 7.8% | 62.1% | 70.0% | 4.5% | 25.5% |
+
+
+### 3b. The public risk-score model, before and after
+
+Same score, different risk levels: the previous model mapped a score of 50 to a portfolio that
+was mostly G Fund. Read this table as "what a user got", not as a like-for-like estimator test.
+Note that portfolios heavy in G Fund show high Sharpe ratios versus T-bills because the G Fund
+pays a Treasury note yield without price risk, a feature specific to the TSP.
+
 | strategy | score | cagr | vol | sharpe | max_drawdown | es95_monthly | annual_turnover | worst_12m | avg_equity | avg_G | avg_F |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| Black-Litterman, score 30 | 30.0 | 6.2% | 6.8% | 0.58 | -18.4% | 4.6% | 39.4% | -15.8% | 40.3% | 13.3% | 46.5% |
+| Black-Litterman, score 30 | 30.0 | 5.4% | 4.8% | 0.64 | -13.3% | 3.2% | 36.5% | -11.2% | 28.7% | 37.0% | 34.3% |
 | Sample means (previous model), score 30 | 30.0 | 3.7% | 0.7% | 2.33 | -0.6% | 0.1% | 12.6% | 0.8% | 2.7% | 94.4% | 2.8% |
 | Reference 60/40 (G0 F40 C36 S8 I16) |  | 8.0% | 9.3% | 0.62 | -30.4% | 5.8% | 19.2% | -27.0% | 60.2% | 0.0% | 39.8% |
 | Classic 60/40 (C60 F40) |  | 8.5% | 9.3% | 0.67 | -29.0% | 5.6% | 17.9% | -25.6% | 60.2% | 0.0% | 39.8% |
-| Black-Litterman, score 50 | 50.0 | 7.5% | 9.5% | 0.56 | -24.4% | 6.3% | 29.3% | -19.3% | 58.2% | 3.6% | 38.1% |
+| Black-Litterman, score 50 | 50.0 | 6.7% | 7.6% | 0.58 | -19.7% | 5.1% | 28.7% | -16.8% | 45.5% | 7.2% | 47.3% |
 | Sample means (previous model), score 50 | 50.0 | 4.0% | 2.0% | 0.81 | -4.9% | 1.2% | 48.3% | -3.4% | 10.7% | 76.8% | 12.5% |
-| Black-Litterman, score 70 | 70.0 | 8.0% | 11.1% | 0.54 | -32.0% | 7.2% | 33.3% | -24.6% | 68.9% | 1.9% | 29.2% |
+| Black-Litterman, score 70 | 70.0 | 7.4% | 9.4% | 0.56 | -24.0% | 6.2% | 29.0% | -19.0% | 57.5% | 3.8% | 38.7% |
 | Sample means (previous model), score 70 | 70.0 | 5.4% | 7.2% | 0.44 | -18.0% | 5.0% | 118.2% | -16.1% | 41.2% | 20.3% | 38.5% |
 
 
@@ -48,13 +71,13 @@ weights from data available before each month only. Sharpe uses one-month T-bill
 
 | strategy | Dot-com 2000-02 | GFC 2007-09 | COVID 2020 | Rates 2022 |
 |---|---|---|---|---|
-| Black-Litterman, score 30 | -6.7% | -16.1% | -8.1% | -18.4% |
+| Black-Litterman, score 30 | -4.1% | -10.5% | -6.1% | -13.3% |
 | Sample means (previous model), score 30 | 0.0% | 0.0% | -0.6% | -0.4% |
 | Reference 60/40 (G0 F40 C36 S8 I16) | -17.1% | -30.4% | -12.0% | -21.1% |
 | Classic 60/40 (C60 F40) | -20.1% | -29.0% | -11.2% | -20.0% |
-| Black-Litterman, score 50 | -16.1% | -24.4% | -11.5% | -22.7% |
+| Black-Litterman, score 50 | -8.5% | -18.3% | -9.0% | -19.7% |
 | Sample means (previous model), score 50 | -1.5% | -1.8% | -3.2% | -4.9% |
-| Black-Litterman, score 70 | -23.7% | -32.0% | -14.9% | -24.0% |
+| Black-Litterman, score 70 | -15.7% | -24.0% | -11.3% | -22.5% |
 | Sample means (previous model), score 70 | -9.2% | -17.1% | -10.0% | -18.0% |
 
 
@@ -72,16 +95,22 @@ about 90% of the time. Origins overlap for the 3-year horizon, so treat these as
 | 3 | All history to date (up to 240 months) | 24 | 87.5% | 12.5% | 0.0% | 58.2% |
 
 
+Finding: neither training window is well calibrated in the downside tail. With full history the
+realized 1-year outcome fell below the 5th percentile in 5 of 26 years
+(years ending in 2001, 2002, 2008, 2009, 2022), against about 5% expected. Six-month block resampling with fixed
+weights does not reproduce how fast losses cluster in crises. Candidate fixes: longer or
+stationary blocks, volatility scaling of resampled returns, or a regime component.
+
 ## 5. Allocations at the latest date (10-year horizon)
 
 | score | model | TSP_G | TSP_F | TSP_C | TSP_S | TSP_I |
 |---|---|---|---|---|---|---|
 | 30 | Previous model, last 81 months | 97.5% | 0.0% | 2.0% | 0.0% | 0.5% |
-| 30 | Black-Litterman, full history | 52.6% | 0.0% | 37.5% | 6.6% | 3.3% |
+| 30 | Black-Litterman, full history | 66.9% | 0.0% | 26.3% | 4.6% | 2.2% |
 | 50 | Previous model, last 81 months | 90.1% | 0.0% | 7.2% | 0.0% | 2.8% |
-| 50 | Black-Litterman, full history | 22.7% | 0.0% | 55.0% | 14.1% | 8.1% |
+| 50 | Black-Litterman, full history | 44.7% | 0.0% | 43.8% | 7.6% | 3.8% |
 | 70 | Previous model, last 81 months | 55.0% | 0.0% | 31.4% | 0.0% | 13.6% |
-| 70 | Black-Litterman, full history | 19.5% | 0.5% | 55.0% | 25.0% | 0.0% |
+| 70 | Black-Litterman, full history | 24.0% | 0.0% | 55.0% | 13.4% | 7.6% |
 
 
 ## Limitations

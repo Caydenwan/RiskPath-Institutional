@@ -1,160 +1,100 @@
 # RiskPath
 
-**Goal-constrained portfolio planning · Multi-asset quantitative research**
+**Goal-based portfolio planning and multi-asset allocation, tested out of sample on 36 years of data.**
 
-An independent browser-based financial research platform that connects goal-based planning, constrained portfolio construction, historical bootstrap simulation and out-of-sample model comparison. Built with Python, NumPy, pandas, SciPy, Pyodide and a lightweight JavaScript interface.
+[Launch Portfolio](https://riskpath-workbench.vercel.app/?view=portfolio) · [Launch Research](https://riskpath-workbench.vercel.app/?view=research) · [Long-history study](riskpath_quant/long_history_outputs/long_history_research.md) · [Numerical tests](https://github.com/Caydenwan/RiskPath-Institutional/actions/workflows/riskpath-regression.yml)
 
-[**Launch Portfolio**](https://riskpath-workbench.vercel.app/?view=portfolio) · [**Launch Research**](https://riskpath-workbench.vercel.app/?view=research) · [Methodology](riskpath_quant/research_v2.md) · [Numerical regression](https://github.com/Caydenwan/RiskPath-Institutional/actions/workflows/riskpath-regression.yml)
+## Question
 
-![Portfolio workspace — actual public-data browser capture](docs/screenshots/portfolio.png)
+A saver gives a goal, a monthly contribution, a horizon and the largest drawdown they can live with. Which allocation gives the best chance of reaching the goal without breaking that drawdown limit, and how far can the model's probabilities be trusted?
 
-*Portfolio workspace, using the published five-fund TSP monthly-return snapshot. The goal and inputs are illustrative; the outputs are computed from the selected data.*
+The public version uses the five funds of the US Thrift Savings Plan (G, F, C, S, I): a small, real universe that anyone can check.
 
-## Two workspaces, one research engine
+## Data
 
-| Portfolio — financial planning | Research — quantitative analytics |
+| | |
 |---|---|
-| Specify financial goal, capital, savings and time horizon | Compare personal and institutional allocation objectives |
-| Set maximum drawdown and acceptable breach probability | Efficient frontier, model validation and benchmark comparison |
-| Search allocations within the risk budget | Adaptive covariance and expected-return estimation |
-| Reverse-solve monthly savings and alternative horizons | Walk-forward backtests, scenario shocks and risk contributions |
-| Interactive feasibility map and allocation breakdown | Explicit pension and liquid multi-strategy mandates |
+| Sample | Jul 1990 to Sep 2026, 435 monthly returns, covering 2000-02, 2008-09, 2020 and 2022 |
+| Published TSP returns | Dec 2019 to Aug 2026 (81 months), transcribed from USPS Postal Bulletins ([details](riskpath_quant/public_data.md)) |
+| Earlier months | Public proxies: Ken French Data Library (US market, size portfolios, developed ex US) and FRED Treasury yields |
+| Proxy check | Correlation with the published funds over the 81 overlapping months: G 0.99, F 0.92, C 0.99, S 0.97, I 0.99 ([table](riskpath_quant/long_history_outputs/proxy_validation.csv)) |
+| Refresh | GitHub Actions rebuilds the data and reruns the study monthly; raw-file SHA-256 hashes in [provenance](riskpath_quant/data/long_history_provenance.json) |
 
-The public demo requires no API key. Advanced Market supports 28 ETFs with owner-authorized private cloud history, direct personal API connection or uploaded CSV. Private API keys and downloaded vendor data are not published in this repository.
+Proxy construction is in [long_history_data.py](riskpath_quant/long_history_data.py): G Fund = prior month-end Treasury yield / 12 (no price risk, like the real fund); F Fund = 7-year constant-maturity par Treasury bond; C = US market; S = 50/50 mid and small size portfolios; I = developed ex US market.
 
-## 01 — Portfolio: from a target to a feasible plan
+## Method
 
-Rather than increasing risk automatically to reach an aspirational return, RiskPath first screens candidate allocations against the user's drawdown constraint, then compares modeled goal success.
+**Expected returns: Black-Litterman.** Trailing sample means are too noisy to optimize on. The prior is the return an investor holding an illustrative global 60/40 reference portfolio must expect, `pi = delta * Sigma * w_ref` (delta = 2.5). Each fund's historical excess return over the G Fund is a view, weighted by its sampling precision (`omega_i = 144 var_i / n`), so a short sample barely moves the prior and a long one moves it more. Posterior: `mu = pi + tau Sigma (tau Sigma + Omega)^-1 (q - pi)`, tau = 0.05. Code: [estimation.py](riskpath_quant/estimation.py).
 
-![Goal alternatives](docs/screenshots/goal-paths.png)
+**Covariance.** Blend of 36, 60, 120 and 240-month windows, each with Ledoit-Wolf shrinkage of the correlation matrix (volatilities kept at their sample values).
 
-![Contribution–horizon feasibility map](docs/screenshots/feasibility-map.png)
+**Allocation.** Long-only mean-variance with fund caps and an 80% equity ceiling. A risk score of 0 to 100 sets risk aversion, capped by horizon (5-year plans cannot exceed 70).
 
-The objective is to maximize modeled terminal wealth success over a finite, constrained candidate set:
+**Goal planner.** Candidate allocations are screened on 1,000 simulated paths and confirmed on 2,000 separate paths (joint six-month block bootstrap of historical returns, monthly rebalancing, 15 bp costs). A plan is shown only if the drawdown-breach probability passes a one-sided 95% Wilson bound. Code: [goal_planner.py](riskpath_quant/goal_planner.py).
 
-```math
-\max_{w\in\mathcal{C}}\;\widehat{P}(W_T\geq G_0(1+\pi)^T)
-```
+**Validation.** Walk-forward from Jul 1995, quarterly rebalancing, 15 bp per unit traded, weights from past data only. Code: [long_history_study.py](riskpath_quant/long_history_study.py).
 
-subject to the modeled probability of exceeding the maximum drawdown threshold remaining within the risk budget. The user specifies the required goal success probability separately.
+## Results
 
-- Long-only candidate portfolios generated from constrained mean–variance allocations and cash blends.
-- Joint six-month historical return blocks drawn using the selected trailing-window mixture.
-- 1,000 screening paths and 2,000 separate confirmation paths; one-sided 95% Wilson bounds on simulation success and breach frequencies.
-- Monthly rebalancing with modeled purchase, contribution and traded-notional costs.
-- Reverse-solve savings on a $50 grid; explore one- to thirty-year horizons without relaxing the risk threshold.
-- No allocation displayed when the selected candidate's risk limit is not independently confirmed.
+**1. The published 81-month window is not a typical period.** A model trained on it alone chases the recent equity run and writes off bonds.
 
-Independent simulation streams address Monte Carlo selection noise, not independent market evidence. The finite search is not a globally optimal solution, and modeled probabilities do not guarantee future outcomes.
+| Annualized | Published window (Dec 2019 to Aug 2026) | Full sample (1990 to 2026) |
+|---|---:|---:|
+| C Fund return | 16.2% | 11.7% |
+| F Fund return | 1.0% | 4.7% |
+| I Fund return | 12.4% | 7.6% |
+| C Fund max drawdown | -23.9% | -50.3% |
 
-[Goal planner implementation](riskpath_quant/goal_planner.py) · [Numerical tests](riskpath_quant/test_goal_planner.py)
+**2. Black-Litterman beats trailing means at the same risk.** Each estimator maximizes expected return under the same ex-ante volatility target, covariance and caps, so only the return forecast differs.
 
-## 02 — Research: portfolio construction and validation
+| Volatility target | Estimator | CAGR | Sharpe | Max drawdown | Turnover / yr |
+|---|---|---:|---:|---:|---:|
+| 4% | Black-Litterman | 5.6% | 0.74 | -10.6% | 34% |
+| 4% | Sample means | 5.2% | 0.65 | -11.6% | 65% |
+| 8% | Black-Litterman | 7.8% | 0.64 | -28.4% | 30% |
+| 8% | Sample means | 7.0% | 0.56 | -29.5% | 70% |
+| 12% | Black-Litterman | 9.1% | 0.58 | -41.0% | 31% |
+| 12% | Sample means | 8.1% | 0.52 | -37.6% | 62% |
 
-![Research workspace](docs/screenshots/research.png)
+![Risk-matched walk-forward](riskpath_quant/long_history_outputs/risk_matched_8pct.png)
 
-The research workspace preserves the original personal mean–variance model and the institutional allocation laboratory. It separates estimated risk and arithmetic expected return from realized historical performance and simulated future wealth.
+**3. What a user gets now.** With the previous model a "moderate" score of 50 was 90% G Fund. Now it is about 55% equity and 45% G Fund. The F Fund still gets no weight today: the G Fund pays a similar Treasury yield without price risk, a feature specific to the TSP.
 
-### Constrained efficient frontier
+**4. Known gap: crash tails.** In a rolling check from 2000, the realized 1-year outcome fell below the forecast 5th percentile in 5 of 26 years (2001, 2002, 2008, 2009, 2022) instead of about 1 in 20. Six-month block resampling with fixed weights understates how losses cluster in crises. This is the next modeling task (stationary blocks, volatility scaling or a regime component).
 
-![Efficient frontier computed from public return history](docs/screenshots/efficient-frontier.png)
+![Forecast calibration](riskpath_quant/long_history_outputs/forecast_calibration.png)
 
-### Same-period model validation
+Full tables, crisis drawdowns and current allocations: [long_history_research.md](riskpath_quant/long_history_outputs/long_history_research.md).
 
-![Historical model validation](docs/screenshots/validation.png)
+## Also in the repo
 
-Fixed 36-, 60-, 120- and 240-month estimation windows and the adaptive blend are compared when sufficient observations exist. Eligible methods use the same out-of-sample dates, quarterly rebalancing and modeled costs. US equity proxy, 60/40 and equal-weight benchmarks use identical test dates; inadequate windows are explicitly excluded.
-
-This is a retrospective research comparison, not a held-out model selection result or evidence of persistent alpha.
-
-### Conditional crisis analysis
-
-![Scenario comparison](docs/screenshots/scenarios.png)
-
-Baseline historical resampling, recession, persistent pressure and sudden shocks use the same target allocation and common random numbers. Forced stress overlays are hypothetical, not historical crisis reconstructions or calibrated event probabilities.
-
-### Institutional allocation
-
-![Institutional risk-budget backtest — explicitly synthetic experiment](docs/screenshots/institutional-synthetic.png)
-
-*This institutional example uses synthetic returns, not actual ETF performance.*
-
-| Objective | Method |
-|---|---|
-| Policy reference | Fixed strategic allocation |
-| Minimum variance | Minimize estimated portfolio variance |
-| Mean–variance | Trade off arithmetic expected return and variance |
-| Risk budgeting | Match sleeve-level risk contributions to illustrative targets |
-| CVaR | Empirical 95% expected shortfall optimization |
-| Liability-aware | Minimize asset-minus-liability return variance with aligned liability data |
-
-Two illustrative mandates constrain target asset-class weights: pension-style and liquid multi-strategy. Liability-aware experiments use stylized synthetic liabilities; no actuarial cash-flow model is claimed.
-
-## Research architecture
-
-```mermaid
-flowchart TD
-    A[Public TSP snapshot] --> D[Validated monthly returns]
-    B[Owner-only ETF history] --> D
-    C[CSV or synthetic fixture] --> D
-    D --> E[Multi-window estimation and shrinkage]
-    E --> F[Portfolio: goal-constrained candidate search]
-    E --> G[Research: constrained allocation models]
-    F --> H[Historical bootstrap screen and confirmation]
-    H --> I[Feasible plans and interactive map]
-    G --> J[Walk-forward validation and benchmarks]
-    G --> K[Efficient frontier and stress diagnostics]
-```
-
-| Layer | Implementation |
-|---|---|
-| Public data | Five TSP funds; 81 completed monthly observations, Dec 2019–Aug 2026; dated snapshot |
-| Private data | 28-ETF history; owner-authenticated private Vercel Blob storage; monthly refresh configured, first scheduled execution not independently verified |
-| Estimation | Adaptive trailing-window blend; Ledoit–Wolf correlation shrinkage preserving marginal volatility scales |
-| Planning | 1,000 screening + 2,000 confirmation paths; monthly target rebalancing |
-| Research | 2,000 or 10,000 forecast paths; quarterly rebalancing and modeled costs |
-| Runtime | Python calculations in browser via Pyodide; no paid AI API |
-| Verification | 58 Python regression tests passed in the latest numerical regression run; browser screenshot workflow uses public or explicitly synthetic data |
-
-### Advanced investment universe
-
-| Sleeve | Instruments |
-|---|---|
-| Cash / Treasury bills | BIL |
-| Global public equity | VTI, IWM, QQQ, VTV, VEA, VWO |
-| Government and global bonds | SHY, IEF, TLT, TIP, BNDX |
-| Credit | LQD, HYG, EMB, BKLN |
-| Real assets | GLD, DBC, VNQ, IGF |
-| Diversifiers | DBMF, KMLM, BTAL, QAI, UUP, TAIL |
-| Listed private-market proxies | PSP, BIZD |
-
-Portfolio weights are long-only at the vehicle level. Underlying funds can have derivatives, short exposures or leverage; listed private-market proxies are not direct private funds.
-
-## Reproduce and explore
-
-```bash
-cd riskpath_quant
-python -m pip install -r requirements.txt
-python -m pytest -q
-python institutional.py
-```
-
-| Source | Purpose |
-|---|---|
-| [goal_planner.py](riskpath_quant/goal_planner.py) | Goal search, drawdown constraints, independent bootstrap confirmation |
-| [personal.py](riskpath_quant/personal.py) | Personal allocation candidates |
-| [institutional.py](riskpath_quant/institutional.py) | Institutional allocation and walk-forward execution |
-| [research.py](riskpath_quant/research.py) | Frontier, same-period validation, scenarios |
-| [estimation.py](riskpath_quant/estimation.py) | Moment blending and correlation shrinkage |
-| [forecast.py](riskpath_quant/forecast.py) | Research bootstrap and cash-flow simulation |
-| [public_research.py](riskpath_quant/public_research.py) | Independent five-fund public model |
-| [web/](web/) | Browser workbench, Python worker and protected data endpoint |
-| [capture_showcase.py](docs/capture_showcase.py) | Reproducible browser captures of the actual public website |
-
-Additional documentation: [research v2](riskpath_quant/research_v2.md), [institutional research](riskpath_quant/institutional_research.md), [public data provenance](riskpath_quant/public_data.md), [crisis methodology](riskpath_quant/crisis_research.md), [offline market study](riskpath_quant/market_study.py).
+- **28-ETF mode** (owner-only data): the same engine on a wider ETF universe with sleeve constraints. Vendor price history is not redistributed.
+- **Institutional lab**: policy, minimum variance, mean-variance, risk budgeting, CVaR and liability-aware allocation for two illustrative mandates. Its checked-in results use synthetic returns and test the code, not investment performance. See [institutional_research.md](riskpath_quant/institutional_research.md).
+- **Holdings page**: compare your own positions with a saved target, stored only in your browser.
 
 ## Limitations
 
-Independent research prototype, not an institutional production system or individualized investment advice. Limited common history, current-universe selection bias, uncertain expected returns, simplified execution costs and monthly (not intramonth) drawdowns constrain interpretation. Historical simulation is not a calibrated forecast; scenario overlays may double-count stress. Real-market strategy superiority, long-run forecast calibration and first scheduled private refresh remain unverified. The public TSP snapshot is dated; private vendor returns are not redistributed.
+Proxies are not the funds (see the overlap table). Monthly data hides intramonth drawdowns. The reference portfolio, delta and tau are fixed assumptions, and the risk-score mapping is illustrative, not a suitability assessment. Calibration uses a small number of overlapping origins. Nothing here is investment advice.
 
-**Author:** Yunhao (Cayden) Wan · Finance & Business Analytics
+## Reproduce
+
+```bash
+cd riskpath_quant
+python -m pip install -r requirements.txt matplotlib
+python -m pytest -q                 # numerical tests
+python long_history_study.py        # uses data/long_history_returns.csv
+python long_history_data.py         # optional: re-download sources (needs internet)
+```
+
+| File | Purpose |
+|---|---|
+| [long_history_data.py](riskpath_quant/long_history_data.py) | Download, proxy construction, validation, splicing |
+| [long_history_study.py](riskpath_quant/long_history_study.py) | Walk-forward, risk-matched test, calibration, report |
+| [estimation.py](riskpath_quant/estimation.py) | Window blend, correlation shrinkage, Black-Litterman |
+| [public_research.py](riskpath_quant/public_research.py) | Five-fund allocator |
+| [goal_planner.py](riskpath_quant/goal_planner.py) | Goal search with bootstrap screening and confirmation |
+| [forecast.py](riskpath_quant/forecast.py) | Block-bootstrap wealth simulation |
+| [web/](web/) | Browser app (Python in the browser via Pyodide) |
+| [legacy/](legacy/) | Original notebook version |
+
+**Author:** Yunhao (Cayden) Wan

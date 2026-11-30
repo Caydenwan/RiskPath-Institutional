@@ -26,7 +26,7 @@ import pandas as pd
 from scipy.optimize import minimize
 
 from engine import metrics
-from estimation import moments, window_plan
+from estimation import black_litterman, moments, window_plan
 from forecast import forecast_paths
 from personal import robust_terms
 from public_research import ASSETS, CAPS, REFERENCE, public_allocate
@@ -96,6 +96,54 @@ BENCHMARKS = {
     'Reference 60/40 (G0 F40 C36 S8 I16)': fixed(REFERENCE),
     'Classic 60/40 (C60 F40)': fixed([0, .4, .6, 0, 0]),
 }
+
+
+TARGET_VOLS = (0.04, 0.08, 0.12)
+
+
+def sample_mean_returns(train: pd.DataFrame) -> np.ndarray:
+    """Previous estimator: blended trailing means, equity means shrunk 75% to their average."""
+    mu = moments(train.to_numpy(), 'auto')[0]
+    mu[2:] = .25 * mu[2:] + .75 * mu[2:].mean()
+    return mu
+
+
+def bl_returns(train: pd.DataFrame) -> np.ndarray:
+    x = train.to_numpy()
+    s = moments(x, 'auto')[1]
+    n = window_plan(len(x), 'auto')[0][-1]
+    return black_litterman(x[-n:], s, REFERENCE, cash=0)
+
+
+def max_return_at_vol(train: pd.DataFrame, target_vol: float, estimator) -> np.ndarray:
+    """Maximize expected return subject to ex-ante volatility <= target.
+
+    Same covariance, caps and equity ceiling for every estimator, so differences in
+    realized results come from the expected-return estimate alone.
+    """
+    mu = estimator(train)
+    s = moments(train.to_numpy(), 'auto')[1]
+    cons = [{'type': 'eq', 'fun': lambda w: w.sum() - 1, 'jac': lambda w: np.ones(5)},
+            {'type': 'ineq', 'fun': lambda w: .8 - w[2:].sum(), 'jac': lambda w: -np.r_[0, 0, 1, 1, 1.]},
+            {'type': 'ineq', 'fun': lambda w: target_vol ** 2 - w @ s @ w, 'jac': lambda w: -2 * s @ w}]
+    sol = minimize(lambda w: -100 * mu @ w, np.eye(5)[0], jac=lambda w: -100 * mu, method='SLSQP',
+                   bounds=list(zip(np.zeros(5), CAPS)), constraints=cons, options={'ftol': 1e-12, 'maxiter': 1000})
+    w = np.maximum(sol.x, 0)
+    return w / w.sum()
+
+
+def run_risk_matched(r: pd.DataFrame, cash: pd.Series):
+    rows, curves = [], {}
+    for vol in TARGET_VOLS:
+        for name, estimator in [('Black-Litterman', bl_returns), ('Sample means', sample_mean_returns)]:
+            allocator = lambda train, _score, est=estimator, v=vol: max_return_at_vol(train, v, est)
+            net, turnover, weights = walk_forward(r, allocator, 0)
+            stats = metrics(net.to_numpy(), turnover.to_numpy(), cash.loc[net.index].to_numpy())
+            rows.append({'target_vol': vol, 'estimator': name, **stats,
+                         'avg_equity': float(weights[['TSP_C', 'TSP_S', 'TSP_I']].sum(axis=1).mean()),
+                         'avg_G': float(weights['TSP_G'].mean()), 'avg_F': float(weights['TSP_F'].mean())})
+            curves[f'{name}, {vol:.0%} vol target'] = (1 + net).cumprod()
+    return pd.DataFrame(rows), pd.DataFrame(curves)
 
 
 # ---------------------------------------------------------------------------
@@ -212,9 +260,10 @@ def describe(r: pd.DataFrame) -> pd.DataFrame:
     })
 
 
-def sample_comparison(r: pd.DataFrame) -> pd.DataFrame:
-    full, short = describe(r), describe(r.iloc[-SHORT_WINDOW:])
-    out = pd.concat({'full': full, f'last_{SHORT_WINDOW}m': short}, axis=1)
+def sample_comparison(r: pd.DataFrame, published: pd.Series) -> pd.DataFrame:
+    """Full history vs the months covered by the published TSP file."""
+    full, short = describe(r), describe(r[published])
+    out = pd.concat({'full': full, 'published_window': short}, axis=1)
     out.columns = [f'{a}_{b}' for a, b in out.columns]
     return out.rename_axis('fund').reset_index()
 
@@ -247,7 +296,7 @@ def md_table(df: pd.DataFrame, pct: tuple = (), num: tuple = ()) -> str:
     return head + body
 
 
-def charts(curves: pd.DataFrame, calib: pd.DataFrame, out: Path) -> None:
+def charts(curves: pd.DataFrame, calib: pd.DataFrame, out: Path, matched_curves: pd.DataFrame) -> None:
     import matplotlib
     matplotlib.use('Agg')
     import matplotlib.pyplot as plt
@@ -267,6 +316,20 @@ def charts(curves: pd.DataFrame, calib: pd.DataFrame, out: Path) -> None:
     fig.savefig(out / 'walk_forward_score50.png', dpi=160)
     plt.close(fig)
 
+    fig, ax = plt.subplots(figsize=(10, 5.2))
+    for c, color in zip([c for c in matched_curves.columns if '8% vol' in c], ['#0071e3', '#a1a1a6']):
+        ax.plot(matched_curves.index, matched_curves[c], label=c, linewidth=1.6, color=color)
+    ax.set_yscale('log')
+    ax.set_ylabel('Growth of $1 (log scale, net of 15 bp costs)')
+    ax.set_title('Same 8% volatility target, different expected-return estimator (out of sample)')
+    for d0, d1 in CRISES.values():
+        ax.axvspan(pd.Timestamp(d0), pd.Timestamp(d1), color='#b23c41', alpha=.08)
+    ax.legend(frameon=False, fontsize=9)
+    ax.spines[['top', 'right']].set_visible(False)
+    fig.tight_layout()
+    fig.savefig(out / 'risk_matched_8pct.png', dpi=160)
+    plt.close(fig)
+
     fig, ax = plt.subplots(figsize=(8, 4.2))
     labels = [f"{r.horizon_years}Y, {r.training}" for r in calib.itertuples()]
     ax.barh(labels, 100 * calib.inside_5_95, color=['#c84c52' if 'Last' in l else '#0071e3' for l in labels])
@@ -284,7 +347,10 @@ def charts(curves: pd.DataFrame, calib: pd.DataFrame, out: Path) -> None:
 def write_report(out: Path, data: pd.DataFrame, provenance: dict, tables: dict) -> None:
     validation_path = out / 'proxy_validation.csv'
     validation = pd.read_csv(validation_path) if validation_path.exists() else None
-    bt, crises, calib, sample, alloc = (tables[k] for k in ('backtest', 'crises', 'calibration', 'sample', 'allocations'))
+    bt, crises, calib, sample, alloc, matched, detail = (tables[k] for k in (
+        'backtest', 'crises', 'calibration', 'sample', 'allocations', 'matched', 'calib_detail'))
+    misses = detail[(detail.years == 1) & detail.below & detail.training.str.startswith('All')]
+    miss_years = ', '.join(str(int(o[:4]) + 1) for o in misses.origin) or 'none'
     text = f"""# Long-history study
 
 Generated by `long_history_study.py` from `data/long_history_returns.csv`.
@@ -292,7 +358,7 @@ Sample: {data.index[0]:%b %Y} to {data.index[-1]:%b %Y}, {len(data)} months
 ({int((data.source == 'tsp_published').sum())} published TSP months, the rest public proxies).
 Data sources and proxy construction: see `long_history_data.py` and `data/long_history_provenance.json`.
 
-## 1. The 81-month TSP window is not a typical period
+## 1. The published TSP window (Dec 2019 onward) is not a typical period
 
 {md_table(sample, pct=tuple(c for c in sample.columns if c != 'fund'))}
 
@@ -304,6 +370,21 @@ Data sources and proxy construction: see `long_history_data.py` and `data/long_h
 
 First out-of-sample month: {data.index[FIRST_TRAIN]:%b %Y}. Quarterly rebalancing, 15 bp per unit traded,
 weights from data available before each month only. Sharpe uses one-month T-bills.
+
+### 3a. Same risk, different expected-return estimator
+
+Each month-end rebalance maximizes expected return subject to the same ex-ante volatility
+target, covariance, caps and 80% equity ceiling. Only the expected-return estimate differs,
+so this isolates whether Black-Litterman forecasts returns better than trailing sample means.
+
+{md_table(matched, pct=('target_vol', 'cagr', 'vol', 'max_drawdown', 'es95_monthly', 'annual_turnover', 'avg_equity', 'avg_G', 'avg_F'), num=('sharpe',))}
+
+### 3b. The public risk-score model, before and after
+
+Same score, different risk levels: the previous model mapped a score of 50 to a portfolio that
+was mostly G Fund. Read this table as "what a user got", not as a like-for-like estimator test.
+Note that portfolios heavy in G Fund show high Sharpe ratios versus T-bills because the G Fund
+pays a Treasury note yield without price risk, a feature specific to the TSP.
 
 {md_table(bt, pct=('cagr', 'vol', 'max_drawdown', 'es95_monthly', 'annual_turnover', 'worst_12m', 'avg_equity', 'avg_G', 'avg_F'), num=('sharpe',))}
 
@@ -318,6 +399,12 @@ realized terminal NAV fell inside the 5th-95th percentile band. A calibrated mod
 about 90% of the time. Origins overlap for the 3-year horizon, so treat these as indicative.
 
 {md_table(calib, pct=('inside_5_95', 'below_5th', 'above_95th', 'median_band_width'))}
+
+Finding: neither training window is well calibrated in the downside tail. With full history the
+realized 1-year outcome fell below the 5th percentile in {misses.shape[0]} of {int(calib.iloc[1].origins)} years
+(years ending in {miss_years}), against about 5% expected. Six-month block resampling with fixed
+weights does not reproduce how fast losses cluster in crises. Candidate fixes: longer or
+stationary blocks, volatility scaling of resampled returns, or a regime component.
 
 ## 5. Allocations at the latest date (10-year horizon)
 
@@ -344,30 +431,35 @@ def main() -> None:
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
 
-    sample = sample_comparison(r)
+    sample = sample_comparison(r, data['source'].eq('tsp_published'))
     alloc = current_allocations(r)
     bt, crises, curves = run_backtests(r, cash)
     calib, calib_detail = run_calibration(r)
+    matched, matched_curves = run_risk_matched(r, cash)
 
     for name, table in [('sample_comparison', sample), ('current_allocations', alloc), ('walk_forward', bt),
+                        ('risk_matched', matched),
                         ('crisis_drawdowns', crises), ('forecast_calibration', calib),
                         ('forecast_calibration_detail', calib_detail)]:
         table.to_csv(out / f'{name}.csv', index=False, float_format='%.6f')
-    charts(curves, calib, out)
+    charts(curves, calib, out, matched_curves)
 
     provenance_path = Path(args.data).with_name('long_history_provenance.json')
     provenance = json.loads(provenance_path.read_text()) if provenance_path.exists() else {}
-    write_report(out, data, provenance, dict(backtest=bt, crises=crises, calibration=calib, sample=sample, allocations=alloc))
+    write_report(out, data, provenance, dict(backtest=bt, crises=crises, calibration=calib, sample=sample, allocations=alloc,
+                                            matched=matched, calib_detail=calib_detail))
 
     summary = {
         'first_month': data.index[0].date().isoformat(), 'last_month': data.index[-1].date().isoformat(),
         'months': len(data),
         'walk_forward': bt.to_dict(orient='records'),
         'calibration': calib.to_dict(orient='records'),
+        'risk_matched': matched.to_dict(orient='records'),
     }
     (out / 'summary.json').write_text(json.dumps(summary, indent=2, default=float) + '\n')
     print(bt.round(4).to_string(index=False))
     print(calib.round(3).to_string(index=False))
+    print(matched.round(4).to_string(index=False))
 
 
 if __name__ == '__main__':

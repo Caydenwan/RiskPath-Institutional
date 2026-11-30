@@ -1,4 +1,4 @@
-# RiskPath 2.2 — Research Engine
+# RiskPath research engine
 
 Institutional multi-asset portfolio construction, risk analytics and historical-data evaluation. See the [project overview](../README.md) for the investment universe, mandate constraints and synthetic benchmark results.
 
@@ -57,7 +57,7 @@ All mandate-constrained models are fully invested and long-only at the vehicle l
 | CVaR | Minimize empirical 95% tail loss |
 | Liability-aware | Minimize variance of asset-minus-liability returns |
 
-Annualized covariance uses 20% diagonal shrinkage and a small ridge. Estimated returns are shrunk 75% toward within-sleeve means. The risk-budget objective allows signed contributions and is solved locally. Empirical CVaR with limited monthly observations is statistically unstable.
+Annualized covariance uses 20% diagonal shrinkage and a small ridge. Expected returns use Black-Litterman: the mandate's policy weights are the reference portfolio for the equilibrium prior, and trailing excess means are views weighted by their sampling precision (see `black_litterman` in [estimation.py](estimation.py)). The risk-budget objective allows signed contributions and is solved locally. Empirical CVaR with limited monthly observations is statistically unstable.
 
 ## Files and outputs
 
@@ -81,4 +81,4 @@ The selected universe is not a point-in-time investment universe. Common incepti
 
 ## Personal allocation
 
-The browser's Personal mode uses [personal.py](personal.py). It minimizes `0.5 * lambda * w' S w - mu' w` with the same shrunk estimates as the institutional engine. The effective score is the smaller of the user score and the illustrative horizon ceiling: 30 (1 year), 50 (3 years), 70 (5 years), 100 (10+ years). Lambda decreases geometrically from 1000 to 0.5 as effective score increases. Fixed long-only constraints cap noncash individual targets at 25%, equity at 80%, rates at 85%, credit, real assets and diversifiers each at 35%, and listed private-market proxies at 10%; cash may reach 100%. These are assumptions rather than a calibrated suitability framework. Higher scores target a lower variance penalty; realized risk and forecast percentiles are not guaranteed to move monotonically. [Tests](test_personal.py) cover feasibility, horizon mapping and modeled volatility ordering on a synthetic sample.
+The browser's Personal mode uses [personal.py](personal.py). It minimizes `0.5 * lambda * w' S w - mu' w` with Black-Litterman expected returns (reference: the illustrative pension policy portfolio). The effective score is the smaller of the user score and the illustrative horizon ceiling: 30 (1 year), 50 (3 years), 70 (5 years), 100 (10+ years). Lambda = 2.0 / (0.8 x effective score / 100), floored at a 2% equity-share target, so higher scores lower risk aversion roughly in proportion. Fixed long-only constraints cap noncash individual targets at 25%, equity at 80%, rates at 85%, credit, real assets and diversifiers each at 35%, and listed private-market proxies at 10%; cash may reach 100%. These are assumptions rather than a calibrated suitability framework. Higher scores target a lower variance penalty; realized risk and forecast percentiles are not guaranteed to move monotonically. [Tests](test_personal.py) cover feasibility, horizon mapping and modeled volatility ordering on a synthetic sample.
