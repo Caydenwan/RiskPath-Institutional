@@ -15,7 +15,7 @@ b = np.array([.6 if a == 'VTI' else .4 if a == 'IEF' else 0 for a in ASSETS])
 n, t, _ = walk_forward(r, lambda tr, _: b, 0); print('60/40', stats(n, t))
 g = np.array([.5 if a == 'VTI' else .2 if a=='VEA' else .3 if a == 'IEF' else 0 for a in ASSETS])
 n, t, _ = walk_forward(r, lambda tr, _: g, 0); print('global 50/20/30', stats(n, t))
-variants = {f'bands vw={v:g}': (lambda v: lambda tr, lv: allocate(tr, lv, v))(v) for v in (1e-6, .1, .25, 1.)}
+variants = {f'bands vw={v:g}': (lambda v: lambda tr, lv: allocate(tr, lv, v))(v) for v in (1e-6, .02, .05, .25)}
 for name, f in variants.items():
     for lv in (0, 30, 50, 70, 100):
         n, t, w = walk_forward(r, f, lv)

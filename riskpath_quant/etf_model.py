@@ -2,8 +2,8 @@
 
 Three layers, each easy to explain:
 
-1. Expected returns: Black-Litterman. The prior is the illustrative pension policy mix
-   (personal_reference); the views are each ETF's own trailing excess return, trusted in
+1. Expected returns: Black-Litterman. The prior is a balanced market reference mix
+   (market_reference); the views are each ETF's own trailing excess return, trusted in
    proportion to how much history backs them.
 2. A guard rail per risk level: each level has a reference split across the seven sleeves,
    blended from a defensive mix (level 0) to a growth mix (level 100). The optimizer may move
@@ -24,15 +24,29 @@ from scipy.optimize import minimize
 
 from estimation import black_litterman, moments, window_plan
 from institutional import ASSETS, GROUPS, G
-from personal import personal_reference
 
 SLEEVE_NAMES = list(GROUPS)
-DEFENSIVE = {'cash': .25, 'rates': .55, 'credit': .10, 'real': .05, 'diversifiers': .05}
+DEFENSIVE = {'cash': .20, 'equity': .10, 'rates': .55, 'credit': .10, 'real': .03, 'diversifiers': .02}
 GROWTH = {'equity': .85, 'real': .07, 'listed_private': .05, 'diversifiers': .03}
 BAND = 0.10
 DELTA = 2.5                       # Black-Litterman market risk aversion
 CORE = {'VTI', 'VEA', 'SHY', 'IEF', 'TIP', 'BNDX', 'LQD'}
 CORE_CAP, SATELLITE_CAP = 0.30, 0.10
+# Inside each sleeve, the reference leans on the broad core funds (roughly by market size),
+# with smaller stakes in the narrow ones.
+WITHIN = {
+    'BIL': 1.,
+    'VTI': .40, 'VEA': .25, 'VWO': .10, 'IWM': .08, 'QQQ': .09, 'VTV': .08,
+    'SHY': .20, 'IEF': .35, 'TLT': .15, 'TIP': .15, 'BNDX': .15,
+    'LQD': .45, 'HYG': .25, 'EMB': .15, 'BKLN': .15,
+    'GLD': .30, 'DBC': .15, 'VNQ': .35, 'IGF': .20,
+    'DBMF': .30, 'KMLM': .20, 'BTAL': .10, 'QAI': .25, 'UUP': .05, 'TAIL': .10,
+    'PSP': .50, 'BIZD': .50,
+}
+WITHIN_W = np.array([WITHIN[a] for a in ASSETS])
+assert np.allclose(G @ WITHIN_W, 1)
+# Equilibrium (market) reference: the balanced pension split across sleeves.
+MARKET_SLEEVES = np.array([.05, .35, .25, .12, .12, .06, .05])
 CAPS = np.array([1. if a == 'BIL' else CORE_CAP if a in CORE else SATELLITE_CAP for a in ASSETS])
 
 
@@ -51,13 +65,17 @@ def expected_returns(r: pd.DataFrame, view_weight: float = 1.0):
     x = r.to_numpy()
     s = moments(x, 'auto')[1]
     n = window_plan(len(x), 'auto')[0][-1]
-    mu = black_litterman(x[-n:], s, personal_reference(), cash=ASSETS.index('BIL'), view_weight=view_weight)
+    mu = black_litterman(x[-n:], s, market_reference(), cash=ASSETS.index('BIL'), view_weight=view_weight)
     return mu, s
 
 
 def level_reference(level: float) -> np.ndarray:
     """The level's sleeve split, spread evenly across the funds in each sleeve."""
-    return G.T @ (sleeve_reference(level) / G.sum(axis=1))
+    return (G.T @ sleeve_reference(level)) * WITHIN_W
+
+
+def market_reference() -> np.ndarray:
+    return (G.T @ MARKET_SLEEVES) * WITHIN_W
 
 
 def risk_aversion(level: float, s: np.ndarray) -> float:
@@ -67,7 +85,7 @@ def risk_aversion(level: float, s: np.ndarray) -> float:
     whose volatility is (delta / lambda) * vol(w_p). Matching vol(w_level) gives
     lambda = delta * vol(w_p) / vol(w_level).
     """
-    wp, wl = personal_reference(), level_reference(level)
+    wp, wl = market_reference(), level_reference(level)
     return float(DELTA * np.sqrt(wp @ s @ wp) / max(np.sqrt(wl @ s @ wl), 1e-4))
 
 
