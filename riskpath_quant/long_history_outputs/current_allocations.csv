@@ -1,0 +1,7 @@
+score,model,TSP_G,TSP_F,TSP_C,TSP_S,TSP_I
+30,"Previous model, last 81 months",0.974720,0.000000,0.020240,0.000000,0.005041
+30,"Black-Litterman, full history",0.526409,0.000000,0.375413,0.065602,0.032576
+50,"Previous model, last 81 months",0.900634,0.000000,0.071561,0.000000,0.027805
+50,"Black-Litterman, full history",0.227059,0.000000,0.550000,0.141480,0.081461
+70,"Previous model, last 81 months",0.550116,0.000000,0.314377,0.000000,0.135507
+70,"Black-Litterman, full history",0.194712,0.005288,0.550000,0.250000,0.000000

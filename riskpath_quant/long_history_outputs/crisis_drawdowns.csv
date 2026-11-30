@@ -1,0 +1,9 @@
+strategy,Dot-com 2000-02,GFC 2007-09,COVID 2020,Rates 2022
+"Black-Litterman, score 30",-0.066814,-0.161425,-0.081129,-0.184338
+"Sample means (previous model), score 30",0.000000,0.000000,-0.005898,-0.004385
+Reference 60/40 (G0 F40 C36 S8 I16),-0.171315,-0.304030,-0.119501,-0.210873
+Classic 60/40 (C60 F40),-0.201268,-0.289711,-0.112070,-0.200281
+"Black-Litterman, score 50",-0.160725,-0.244092,-0.114939,-0.226626
+"Sample means (previous model), score 50",-0.014785,-0.018299,-0.032304,-0.049412
+"Black-Litterman, score 70",-0.236628,-0.319713,-0.148959,-0.240151
+"Sample means (previous model), score 70",-0.091768,-0.170805,-0.099546,-0.179772

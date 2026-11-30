@@ -1,0 +1,157 @@
+{
+  "first_month": "1990-07-31",
+  "last_month": "2026-09-30",
+  "months": 435,
+  "walk_forward": [
+    {
+      "strategy": "Black-Litterman, score 30",
+      "score": 30.0,
+      "cagr": 0.0623374774997818,
+      "vol": 0.0678869121883198,
+      "sharpe": 0.5832649210780475,
+      "max_drawdown": -0.18433815115998542,
+      "es95_monthly": 0.04564899318120229,
+      "annual_turnover": 0.3935764830522653,
+      "worst_12m": -0.15789293786514913,
+      "avg_equity": 0.4025670253872266,
+      "avg_G": 0.13254394204967687,
+      "avg_F": 0.46488903256309655
+    },
+    {
+      "strategy": "Sample means (previous model), score 30",
+      "score": 30.0,
+      "cagr": 0.036847496843515515,
+      "vol": 0.006592953838793867,
+      "sharpe": 2.3346982766406637,
+      "max_drawdown": -0.005897722995140908,
+      "es95_monthly": 0.0012289216716978404,
+      "annual_turnover": 0.12644779952136725,
+      "worst_12m": 0.008351146385737529,
+      "avg_equity": 0.027264502729162664,
+      "avg_G": 0.9444698408910827,
+      "avg_F": 0.028265656379754877
+    },
+    {
+      "strategy": "Reference 60/40 (G0 F40 C36 S8 I16)",
+      "score": NaN,
+      "cagr": 0.07957464747577192,
+      "vol": 0.09315428535816078,
+      "sharpe": 0.6193852443248171,
+      "max_drawdown": -0.30403040366717526,
+      "es95_monthly": 0.05753848585034507,
+      "annual_turnover": 0.19180361937232504,
+      "worst_12m": -0.2702838370239051,
+      "avg_equity": 0.6015085855168819,
+      "avg_G": 0.0,
+      "avg_F": 0.39849141448311803
+    },
+    {
+      "strategy": "Classic 60/40 (C60 F40)",
+      "score": NaN,
+      "cagr": 0.08509291385450513,
+      "vol": 0.0932351122434313,
+      "sharpe": 0.6741554576913095,
+      "max_drawdown": -0.28971079204099726,
+      "es95_monthly": 0.05598881599057591,
+      "annual_turnover": 0.17907107003930947,
+      "worst_12m": -0.25569442786184615,
+      "avg_equity": 0.6017781729070381,
+      "avg_G": 0.0,
+      "avg_F": 0.3982218270929619
+    },
+    {
+      "strategy": "Black-Litterman, score 50",
+      "score": 50.0,
+      "cagr": 0.0745218693592522,
+      "vol": 0.09541738537201558,
+      "sharpe": 0.5587804212595082,
+      "max_drawdown": -0.2440915828085123,
+      "es95_monthly": 0.0627369483795814,
+      "annual_turnover": 0.29265931667668865,
+      "worst_12m": -0.19278795952995986,
+      "avg_equity": 0.5820752905428097,
+      "avg_G": 0.036466829450608834,
+      "avg_F": 0.38145788000658154
+    },
+    {
+      "strategy": "Sample means (previous model), score 50",
+      "score": 50.0,
+      "cagr": 0.03955788936684712,
+      "vol": 0.019711426857760544,
+      "sharpe": 0.8084998369399987,
+      "max_drawdown": -0.049411620785168475,
+      "es95_monthly": 0.01166832916168873,
+      "annual_turnover": 0.4825498329283971,
+      "worst_12m": -0.03434009354099421,
+      "avg_equity": 0.10702576339515023,
+      "avg_G": 0.7680363349010642,
+      "avg_F": 0.1249379017037856
+    },
+    {
+      "strategy": "Black-Litterman, score 70",
+      "score": 70.0,
+      "cagr": 0.0795045091820219,
+      "vol": 0.11119029285357653,
+      "sharpe": 0.5358898392606708,
+      "max_drawdown": -0.31971308684319877,
+      "es95_monthly": 0.07192746386906501,
+      "annual_turnover": 0.3331522535755746,
+      "worst_12m": -0.24635162531176646,
+      "avg_equity": 0.6890094124452532,
+      "avg_G": 0.018628681267239423,
+      "avg_F": 0.2923619062875073
+    },
+    {
+      "strategy": "Sample means (previous model), score 70",
+      "score": 70.0,
+      "cagr": 0.05385434341636741,
+      "vol": 0.07187207273883492,
+      "sharpe": 0.44252605137699497,
+      "max_drawdown": -0.17977245977587397,
+      "es95_monthly": 0.04992502396505901,
+      "annual_turnover": 1.1818644404899332,
+      "worst_12m": -0.1612152428089163,
+      "avg_equity": 0.41201107588385155,
+      "avg_G": 0.20258420756473727,
+      "avg_F": 0.3854047165514112
+    }
+  ],
+  "calibration": [
+    {
+      "horizon_years": 1,
+      "training": "Last 81 months only",
+      "origins": 26,
+      "inside_5_95": 0.8461538461538461,
+      "below_5th": 0.11538461538461539,
+      "above_95th": 0.038461538461538464,
+      "median_band_width": 0.2814801384574898
+    },
+    {
+      "horizon_years": 1,
+      "training": "All history to date (up to 240 months)",
+      "origins": 26,
+      "inside_5_95": 0.7692307692307693,
+      "below_5th": 0.19230769230769232,
+      "above_95th": 0.038461538461538464,
+      "median_band_width": 0.2860963032486514
+    },
+    {
+      "horizon_years": 3,
+      "training": "Last 81 months only",
+      "origins": 24,
+      "inside_5_95": 0.875,
+      "below_5th": 0.125,
+      "above_95th": 0.0,
+      "median_band_width": 0.5552342456225254
+    },
+    {
+      "horizon_years": 3,
+      "training": "All history to date (up to 240 months)",
+      "origins": 24,
+      "inside_5_95": 0.875,
+      "below_5th": 0.125,
+      "above_95th": 0.0,
+      "median_band_width": 0.5821485434221183
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "retrieved_at_utc": "2026-11-30T16:39:30+00:00",
+  "first_month": "1990-07-31",
+  "last_month": "2026-09-30",
+  "months": 435,
+  "published_tsp_months": 81,
+  "sources": {
+    "us_factors": {
+      "url": "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/F-F_Research_Data_Factors_CSV.zip",
+      "sha256": "b03d39e4bb253dda0f14893db3b78e64b40b8d6549a0fc0fd4111dae84c98618"
+    },
+    "developed_ex_us": {
+      "url": "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/Developed_ex_US_3_Factors_CSV.zip",
+      "sha256": "689c242b62e430fecbb8b3cc98269761b38d1d3f7ca15a22c3fb79771c932aee"
+    },
+    "size_portfolios": {
+      "url": "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/Portfolios_Formed_on_ME_CSV.zip",
+      "sha256": "05a799e6fcea1c6f185d4ce4b5faf8f8c73e031b74f563774bec7abd74843cfc"
+    },
+    "DGS5": {
+      "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DGS5",
+      "sha256": "4d39c42e0f6ca66a14a5a9eeb312fb024ee7995492c2903cbce6bea2428a6b33"
+    },
+    "DGS7": {
+      "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DGS7",
+      "sha256": "9170356ac208ad041e63221c1c9b4108b1d6ab63bbdfe50616c45959c828ddca"
+    },
+    "DGS10": {
+      "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DGS10",
+      "sha256": "81f894afc4496b080130206fb53b3071f53cebae54169d39a9d6c432593621ac"
+    }
+  },
+  "method": {
+    "TSP_G": "prior month-end mean of FRED DGS5 and DGS10, divided by 12",
+    "TSP_F": "7-year constant-maturity par Treasury bond, month-end FRED DGS7",
+    "TSP_C": "Ken French US Mkt-RF + RF",
+    "TSP_S": "0.5 x Ken French ME Med 40 + 0.5 x ME Lo 30, value weighted",
+    "TSP_I": "Ken French Developed ex US Mkt-RF + RF (USD)",
+    "TBILL": "Ken French RF (one-month Treasury bill)"
+  }
+}
