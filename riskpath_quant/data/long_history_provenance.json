@@ -1,5 +1,5 @@
 {
-  "retrieved_at_utc": "2026-11-30T18:02:57+00:00",
+  "retrieved_at_utc": "2026-11-30T18:18:27+00:00",
   "first_month": "1990-07-31",
   "last_month": "2026-09-30",
   "months": 435,
@@ -28,6 +28,18 @@
     "DGS10": {
       "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DGS10",
       "sha256": "81f894afc4496b080130206fb53b3071f53cebae54169d39a9d6c432593621ac"
+    },
+    "USREC": {
+      "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=USREC",
+      "sha256": "7d28698513be7460870afa883c2325d3502ddaecd6b1e781ed5f655126341b44"
+    },
+    "CPIAUCSL": {
+      "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=CPIAUCSL",
+      "sha256": "c9be2d4909ffd28d91f07df5d113151b0fe7ba602144ee6fd453d3bc8426efde"
+    },
+    "FEDFUNDS": {
+      "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=FEDFUNDS",
+      "sha256": "06ded1625e05391a1407f1d7d721e482e8b62916c6c5fe9491b76d74285ddd69"
     }
   },
   "method": {
@@ -37,5 +49,11 @@
     "TSP_S": "0.5 x Ken French ME Med 40 + 0.5 x ME Lo 30, value weighted",
     "TSP_I": "Ken French Developed ex US Mkt-RF + RF (USD)",
     "TBILL": "Ken French RF (one-month Treasury bill)"
+  },
+  "phases": {
+    "recession": "FRED USREC = 1 (NBER-dated recession month)",
+    "high_inflation": "CPI (FRED CPIAUCSL) up at least 4% over 12 months",
+    "rising_rates / falling_rates": "Fed funds (FRED FEDFUNDS) up / down at least 1 point over 12 months",
+    "bear_market": "C Fund series at least 20% below its previous high"
   }
 }
