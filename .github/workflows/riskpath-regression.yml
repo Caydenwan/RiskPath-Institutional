@@ -15,3 +15,7 @@ jobs:
           python-version: '3.11'
       - run: python -m pip install -r riskpath_quant/requirements.txt
       - run: python -m pytest -q riskpath_quant
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/holdings.test.cjs
