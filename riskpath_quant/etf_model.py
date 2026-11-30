@@ -12,8 +12,9 @@ Three layers, each easy to explain:
 3. Position limits: broad core funds up to 30%, narrow satellite funds (one sector, one
    strategy, one commodity, the dollar) up to 10%, cash unlimited.
 
-Inside those limits the mix maximizes expected return minus a risk penalty that grows as
-the risk level falls (mean-variance).
+Inside those limits the mix maximizes expected return minus a risk penalty (mean-variance).
+The penalty is set per level so that, with no views, the best mix has the same volatility
+as that level's reference mix.
 """
 from __future__ import annotations
 
@@ -23,12 +24,13 @@ from scipy.optimize import minimize
 
 from estimation import black_litterman, moments, window_plan
 from institutional import ASSETS, GROUPS, G
-from personal import personal_reference, preference
+from personal import personal_reference
 
 SLEEVE_NAMES = list(GROUPS)
 DEFENSIVE = {'cash': .25, 'rates': .55, 'credit': .10, 'real': .05, 'diversifiers': .05}
 GROWTH = {'equity': .85, 'real': .07, 'listed_private': .05, 'diversifiers': .03}
 BAND = 0.10
+DELTA = 2.5                       # Black-Litterman market risk aversion
 CORE = {'VTI', 'VEA', 'SHY', 'IEF', 'TIP', 'BNDX', 'LQD'}
 CORE_CAP, SATELLITE_CAP = 0.30, 0.10
 CAPS = np.array([1. if a == 'BIL' else CORE_CAP if a in CORE else SATELLITE_CAP for a in ASSETS])
@@ -53,17 +55,30 @@ def expected_returns(r: pd.DataFrame, view_weight: float = 1.0):
     return mu, s
 
 
+def level_reference(level: float) -> np.ndarray:
+    """The level's sleeve split, spread evenly across the funds in each sleeve."""
+    return G.T @ (sleeve_reference(level) / G.sum(axis=1))
+
+
+def risk_aversion(level: float, s: np.ndarray) -> float:
+    """Set so that, with no views, the optimal mix carries the risk of the level's reference.
+
+    With prior returns pi = delta * S * w_p, the unconstrained optimum is (delta / lambda) * w_p,
+    whose volatility is (delta / lambda) * vol(w_p). Matching vol(w_level) gives
+    lambda = delta * vol(w_p) / vol(w_level).
+    """
+    wp, wl = personal_reference(), level_reference(level)
+    return float(DELTA * np.sqrt(wp @ s @ wp) / max(np.sqrt(wl @ s @ wl), 1e-4))
+
+
 def allocate(r: pd.DataFrame, level: float, view_weight: float = 1.0, mu=None, s=None) -> np.ndarray:
     if list(r.columns) != ASSETS:
         raise ValueError('Need the 28 ETFs in order')
     if mu is None:
         mu, s = expected_returns(r, view_weight)
-    _, lam = preference(level, 30)
     lo, hi = sleeve_bounds(level)
-    ref = sleeve_reference(level)
-    w0 = G.T @ (ref / G.sum(axis=1))
-    w0 = np.minimum(w0, CAPS)
-    w0 = w0 / w0.sum()
+    w0 = level_reference(level)
+    lam = risk_aversion(level, s)
     sol = minimize(lambda w: 100 * (.5 * lam * w @ s @ w - mu @ w), w0,
                    jac=lambda w: 100 * (lam * s @ w - mu), method='SLSQP',
                    bounds=list(zip(np.zeros(len(ASSETS)), CAPS)),
