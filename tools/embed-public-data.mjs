@@ -4,7 +4,7 @@
 //   riskpath_quant/data/long_history_returns.csv            (source column)
 //   riskpath_quant/long_history_outputs/{sample_comparison,forecast_calibration,walk_forward}.csv
 // Every number shown on the page comes from those files; nothing is typed by hand.
-import {readFileSync, writeFileSync, existsSync, copyFileSync, mkdirSync} from 'node:fs';
+import {readFileSync, writeFileSync, existsSync} from 'node:fs';
 
 const root = new URL('../', import.meta.url);
 const read = rel => readFileSync(new URL(rel, root), 'utf8');
@@ -58,112 +58,102 @@ html = replaceBetween(html, '<!--public-data-note-->', '<!--/public-data-note-->
 // 2. Findings band
 const out = 'riskpath_quant/long_history_outputs/';
 let findings = '';
-const needed = ['sample_comparison.csv', 'forecast_calibration_detail.csv', 'risk_matched.csv', 'current_allocations.csv',
-  'risk_matched_8pct.png', 'forecast_calibration.png'];
+const needed = ['sample_comparison.csv', 'forecast_calibration_detail.csv', 'walk_forward.csv', 'current_allocations.csv', 'example_plan.json'];
 if (needed.every(f => exists(out + f))) {
-  // Charts are copied next to the page so the static site can serve them.
-  mkdirSync(new URL('web/findings/', root), {recursive: true});
-  for (const f of ['risk_matched_8pct.png'])
-    copyFileSync(new URL(out + f, root), new URL('web/findings/' + f, root));
-
   const sample = Object.fromEntries(parseCsv(read(out + 'sample_comparison.csv')).map(r => [r.fund, r]));
   const detail = parseCsv(read(out + 'forecast_calibration_detail.csv')).filter(r => r.years === '1' && r.training.startsWith('All'));
-  const misses = detail.filter(r => r.below === 'True').map(r => Number(r.origin.slice(0, 4)) + 1);
-  const matched = parseCsv(read(out + 'risk_matched.csv'));
-  const pick = (vol, est) => matched.find(r => Number(r.target_vol) === vol && r.estimator === est);
-  const alloc = parseCsv(read(out + 'current_allocations.csv')).filter(r => r.score === '50');
-  const before = alloc.find(r => r.model.startsWith('Previous')), after = alloc.find(r => r.model.startsWith('Black'));
+  const misses = detail.filter(r => r.below === 'True');
+  const wf = parseCsv(read(out + 'walk_forward.csv'));
+  const alloc = parseCsv(read(out + 'current_allocations.csv')).filter(r => r.model.startsWith('Black'));
+  const plan = JSON.parse(read(out + 'example_plan.json'));
   const years = Math.floor(rows.length / 12), first = monthName(rows[0].date), last = monthName(rows.at(-1).date);
   const oos = monthName(rows[60].date);
-  const blue = '#0071e3', grey = '#a1a1a6';
+  const usd = x => '$' + Math.round(Number(x)).toLocaleString('en-US');
+  const whole = x => Math.round(100 * Number(x)) + '%';
 
-  // Paired bars: recent published window vs full history.
-  const pairs = [
-    ['US stocks (C Fund), return per year', sample.TSP_C.published_window_mean_ann, sample.TSP_C.full_mean_ann],
-    ['US bonds (F Fund), return per year', sample.TSP_F.published_window_mean_ann, sample.TSP_F.full_mean_ann],
-    ['Worst fall in US stocks', sample.TSP_C.published_window_max_drawdown, sample.TSP_C.full_max_drawdown],
-  ];
-  const scale = Math.max(...pairs.flatMap(p => [Math.abs(p[1]), Math.abs(p[2])]));
-  const bar = (v, color) => `<div class="fx-bar"><i style="width:${(100 * Math.abs(v) / scale).toFixed(1)}%;background:${color}"></i><b>${pct(v)}</b></div>`;
-  const pairHtml = pairs.map(([label, recent, full]) =>
-    `<div class="fx-pair"><span>${esc(label)}</span><div class="fx-bars">${bar(recent, grey)}${bar(full, blue)}</div></div>`).join('');
-  // One dot per forecast year: red when the outcome fell below the forecast range.
-  const timeline = '<div class="fx-years">' + detail.map(r => {
+  const funds = [['TSP_G', 'G Fund', 'Treasury, no price risk', '#c7d7ea'], ['TSP_F', 'F Fund', 'US bonds', '#7fa7d6'],
+    ['TSP_C', 'C Fund', 'US large stocks', '#0071e3'], ['TSP_S', 'S Fund', 'US small and mid stocks', '#0a4fa3'],
+    ['TSP_I', 'I Fund', 'International stocks', '#5ac8c8']];
+  const stack = r => '<div class="ov-stack">' + funds.map(([k, n, , c]) => Number(r[k]) > 0.005 ?
+    `<i style="width:${(100 * r[k]).toFixed(1)}%;background:${c}" title="${n} ${whole(r[k])}">${Number(r[k]) > 0.09 ? whole(r[k]) : ''}</i>` : '').join('') + '</div>';
+  const legend = '<div class="ov-legend">' + funds.map(([, n, d, c]) => `<span><i style="background:${c}"></i>${n} · ${esc(d)}</span>`).join('') + '</div>';
+  const stocks = r => whole(Number(r.TSP_C) + Number(r.TSP_S) + Number(r.TSP_I));
+  const mixes = alloc.map(r => `<div class="ov-mix"><span>Risk level ${r.score} · ${stocks(r)} stocks</span>${stack(r)}</div>`).join('');
+
+  const track = [30, 50, 70].map(sc => [`Risk level ${sc}`, wf.find(r => r.strategy === `Black-Litterman, score ${sc}`)])
+    .concat([['Classic 60/40 (60% C, 40% F), for comparison', wf.find(r => r.strategy.startsWith('Classic'))]]);
+  const trackRows = track.map(([label, r]) => `<tr><td>${esc(label)}</td><td>${pct(r.cagr)}</td><td>${pct(r.worst_12m)}</td><td>${pct(r.max_drawdown)}</td><td>${whole(r.avg_equity)}</td></tr>`).join('');
+
+  const timeline = '<div class="ov-years">' + detail.map(r => {
     const y = Number(r.origin.slice(0, 4)) + 1, miss = r.below === 'True';
-    return `<span class="${miss ? 'miss' : ''}" title="${y}: ${miss ? 'below forecast range' : 'inside or above'}">${miss ? y : String(y).slice(2)}</span>`;
+    return `<span class="${miss ? 'miss' : ''}" title="${y}">&rsquo;${String(y).slice(2)}</span>`;
   }).join('') + '</div>';
 
-  // Stacked allocation bars.
-  const funds = [['TSP_G', 'G · Treasury, no price risk', '#c7d7ea'], ['TSP_F', 'F · bonds', '#7fa7d6'],
-    ['TSP_C', 'C · US large', '#0071e3'], ['TSP_S', 'S · US small/mid', '#0a4fa3'], ['TSP_I', 'I · international', '#5ac8c8']];
-  const stack = r => '<div class="fx-stack">' + funds.map(([k, , c]) => Number(r[k]) > 0.005 ?
-    `<i style="width:${(100 * r[k]).toFixed(1)}%;background:${c}" title="${k} ${pct(r[k], 0)}">${Number(r[k]) > 0.08 ? pct(r[k], 0) : ''}</i>` : '').join('') + '</div>';
-  const legend = '<div class="fx-legend">' + funds.map(([, n, c]) => `<span><i style="background:${c}"></i>${esc(n)}</span>`).join('') + '</div>';
-  const equity = r => pct(Number(r.TSP_C) + Number(r.TSP_S) + Number(r.TSP_I), 0);
-
-  const matchedRows = [0.04, 0.08, 0.12].map(v => {
-    const b = pick(v, 'Black-Litterman'), m = pick(v, 'Sample means');
-    return `<tr><td>${pct(v, 0)}</td><td>${Number(b.sharpe).toFixed(2)}</td><td>${Number(m.sharpe).toFixed(2)}</td><td>${pct(b.cagr)}</td><td>${pct(m.cagr)}</td></tr>`;
-  }).join('');
-  const b8 = pick(0.08, 'Black-Litterman'), m8 = pick(0.08, 'Sample means');
+  const inp = plan.inputs, cur = plan.current;
+  const alt = plan.alternatives.map(a => a.kind === 'contribution' ? `save ${usd(a.monthly)} a month (${whole(a.success)})` :
+    a.kind === 'timeline' ? `wait ${a.years} years (${whole(a.success)})` : `save ${usd(a.monthly)} a month for ${a.years} years (${whole(a.success)})`);
+  const altText = alt.length > 1 ? alt.slice(0, -1).join(', ') + ' or ' + alt.at(-1) : alt.join('');
   const study = 'https://github.com/Caydenwan/RiskPath-Institutional/blob/main/riskpath_quant/long_history_outputs/long_history_research.md';
 
-  const css = '.rp-findings{max-width:1080px;margin:0 auto}.fx-hero{margin:10px 0 34px}.fx-hero h1{font-size:clamp(34px,5vw,56px);letter-spacing:-.045em;line-height:1.04;margin:12px 0}' +
-    '.fx-hero p{font-size:17px;line-height:1.55;color:#424245;max-width:760px}.fx-card{background:#fff;border:1px solid #e6e6eb;border-radius:22px;padding:26px 28px;margin:0 0 18px}' +
-    '.fx-num{display:inline-block;font-size:12px;font-weight:700;color:#fff;background:#1d1d1f;border-radius:50%;width:24px;height:24px;line-height:24px;text-align:center;margin-right:10px}' +
-    '.fx-card h2{font-size:24px;letter-spacing:-.025em;margin:0 0 6px;display:flex;align-items:center}.fx-card .fx-lead{font-size:15px;line-height:1.6;color:#424245;margin:6px 0 18px;max-width:820px}' +
-    '.fx-big{display:flex;gap:28px;flex-wrap:wrap;margin:4px 0 18px}.fx-big div{min-width:160px}.fx-big strong{display:block;font-size:34px;letter-spacing:-.04em;color:#0071e3;font-variant-numeric:tabular-nums}.fx-big span{font-size:12px;color:#6e6e73}' +
-    '.fx-pair{display:grid;grid-template-columns:minmax(150px,1fr) 3fr;gap:14px;align-items:center;margin:14px 0;font-size:13px;color:#424245}.fx-bars{display:grid;gap:5px}' +
-    '.fx-bar{position:relative;height:22px;background:#f1f1f5;border-radius:6px}.fx-bar i{position:absolute;left:0;top:0;height:100%;border-radius:6px}.fx-bar b{position:absolute;left:8px;top:3px;font-size:12px;color:#1d1d1f;mix-blend-mode:normal}' +
-    '.fx-key{display:flex;gap:18px;font-size:12px;color:#6e6e73;margin-top:8px}.fx-key i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}' +
-    '.fx-stack{display:flex;height:30px;border-radius:8px;overflow:hidden;background:#f1f1f5;margin:6px 0 14px}.fx-stack i{display:flex;align-items:center;justify-content:center;font-style:normal;font-size:12px;font-weight:600;color:#fff}' +
-    '.fx-legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:#6e6e73}.fx-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}' +
-    '.fx-card img{width:100%;height:auto;border-radius:12px;border:1px solid #eee;margin-top:8px}.fx-table{width:100%;border-collapse:collapse;font-size:13px;margin-top:10px}.fx-table th,.fx-table td{padding:8px 6px;border-bottom:1px solid #eee;text-align:right}.fx-table th:first-child,.fx-table td:first-child{text-align:left}.fx-table th{color:#6e6e73;font-weight:500}' +
-    '.fx-years{display:grid;grid-template-columns:repeat(13,minmax(0,1fr));gap:6px;margin:6px 0 10px}.fx-years span{text-align:center;font-size:12px;font-variant-numeric:tabular-nums;padding:8px 0;border-radius:8px;background:#eef8f2;color:#167a53}.fx-years span.miss{background:#b23c41;color:#fff;font-weight:700}' +
-    '@media(max-width:600px){.fx-years{grid-template-columns:repeat(7,minmax(0,1fr))}}' +
-    '.fx-how{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.fx-how a{display:block;background:#f6f6f8;border-radius:16px;padding:18px;color:#1d1d1f;text-decoration:none}.fx-how a:hover{background:#eef5ff}.fx-how strong{font-size:17px}.fx-how p{font-size:13px;line-height:1.5;color:#6e6e73;margin:6px 0 10px}.fx-how em{font-style:normal;color:#0071e3;font-size:13px;font-weight:600}' +
-    '.fx-foot{font-size:12px;color:#6e6e73;line-height:1.6;margin:22px 4px}.fx-foot a{margin-right:14px}' +
-    '@media(max-width:850px){.fx-pair{grid-template-columns:1fr}.fx-how{grid-template-columns:1fr}.fx-card{padding:20px}}';
+  const css = '.rp-findings{max-width:1080px;margin:0 auto}.ov-hero{margin:14px 0 40px}.ov-hero h1{font-size:clamp(36px,5.4vw,60px);letter-spacing:-.045em;line-height:1.03;margin:14px 0}' +
+    '.ov-hero p{font-size:18px;line-height:1.55;color:#424245;max-width:760px}.ov-cta{display:flex;gap:12px;flex-wrap:wrap;margin-top:22px}' +
+    '.ov-cta a{padding:13px 20px;border-radius:12px;font-weight:600;font-size:15px;text-decoration:none}.ov-cta a.primary{background:#0071e3;color:#fff}.ov-cta a.secondary{background:#e9e9ed;color:#1d1d1f}' +
+    '.ov-section{margin:0 0 40px}.ov-section>h2{font-size:28px;letter-spacing:-.03em;margin:0 0 6px}.ov-section>p.ov-sub{color:#6e6e73;font-size:15px;margin:0 0 18px;max-width:760px;line-height:1.5}' +
+    '.ov-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.ov-card{background:#fff;border:1px solid #e6e6eb;border-radius:20px;padding:22px}' +
+    '.ov-card h3{font-size:18px;letter-spacing:-.02em;margin:10px 0 8px}.ov-card p{font-size:14px;line-height:1.55;color:#424245;margin:0 0 10px}.ov-step{display:inline-block;width:28px;height:28px;line-height:28px;text-align:center;border-radius:50%;background:#1d1d1f;color:#fff;font-weight:700;font-size:13px}' +
+    '.ov-note{background:#f5f8fc;border:1px solid #dce8f5;border-radius:12px;padding:12px 14px;font-size:13px;line-height:1.5;color:#42556b}' +
+    '.ov-mix{font-size:12px;color:#6e6e73;margin:10px 0 4px}.ov-stack{display:flex;height:22px;border-radius:7px;overflow:hidden;background:#f1f1f5;margin-top:4px}.ov-stack i{display:flex;align-items:center;justify-content:center;font-style:normal;font-size:11px;font-weight:600;color:#fff}' +
+    '.ov-legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:#6e6e73;margin-top:12px}.ov-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}' +
+    '.ov-tools{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:14px}.ov-tool{display:flex;flex-direction:column;background:#fff;border:1px solid #e6e6eb;border-radius:20px;padding:22px;color:#1d1d1f;text-decoration:none}' +
+    '.ov-tool:hover{border-color:#9bcaff}.ov-tool h3{font-size:20px;margin:4px 0 8px;letter-spacing:-.02em}.ov-tool p{font-size:14px;line-height:1.55;color:#424245;margin:0 0 12px}.ov-tool ul{margin:0 0 14px;padding-left:18px;font-size:13px;color:#424245;line-height:1.7}' +
+    '.ov-tool em{margin-top:auto;font-style:normal;color:#0071e3;font-weight:600;font-size:14px}.ov-tag{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#6e6e73}' +
+    '.ov-example{background:#f6f6f8;border-radius:14px;padding:14px;font-size:13px;line-height:1.55;color:#424245;margin:0 0 14px}.ov-example strong{color:#1d1d1f}' +
+    '.ov-table{width:100%;border-collapse:collapse;font-size:14px}.ov-table th,.ov-table td{padding:11px 8px;border-bottom:1px solid #eee;text-align:right;font-variant-numeric:tabular-nums}.ov-table th:first-child,.ov-table td:first-child{text-align:left}.ov-table th{color:#6e6e73;font-weight:500;font-size:12px}' +
+    '.ov-years{display:grid;grid-template-columns:repeat(13,minmax(0,1fr));gap:6px;margin:12px 0 8px}.ov-years span{text-align:center;font-size:12px;font-variant-numeric:tabular-nums;padding:8px 0;border-radius:8px;background:#eef8f2;color:#167a53}.ov-years span.miss{background:#b23c41;color:#fff;font-weight:700}' +
+    '.ov-key{display:flex;gap:18px;flex-wrap:wrap;font-size:12px;color:#6e6e73}.ov-key i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}' +
+    '.ov-two{display:grid;grid-template-columns:1.25fr 1fr;gap:14px}.ov-foot{font-size:12px;color:#6e6e73;line-height:1.6;margin:10px 4px 30px}.ov-foot a{margin-right:14px}' +
+    '@media(max-width:900px){.ov-steps,.ov-tools,.ov-two{grid-template-columns:1fr}.ov-years{grid-template-columns:repeat(7,minmax(0,1fr))}.ov-table{font-size:13px}.ov-table th,.ov-table td{padding:9px 4px}}';
 
-  findings = `<style>${css}</style><section class="rp-findings" aria-label="Research findings">` +
-    `<div class="fx-hero"><span class="pill">Findings</span><h1>What ${years} years of market data say about this model.</h1>` +
-    `<p>RiskPath builds a savings plan from the five TSP funds. Before trusting it, we tested it on real market history from ${first} to ${last}, ` +
-    `using only information available at each point in time. Four results, in plain terms.</p></div>` +
+  findings = `<style>${css}</style><section class="rp-findings" aria-label="Overview">` +
+    `<div class="ov-hero"><span class="pill">Overview</span><h1>Plan your TSP savings with a model you can check.</h1>` +
+    `<p>RiskPath turns a savings goal into a mix of the five TSP funds. It shows how likely the plan is to reach the goal and how far it could fall on the way. ` +
+    `Everything runs on ${years} years of real market data, in your browser.</p>` +
+    `<div class="ov-cta"><a class="primary" href="./?view=portfolio">Plan a goal →</a><a class="secondary" href="#how">How the model works</a></div></div>` +
 
-    `<div class="fx-card"><h2><span class="fx-num">1</span>Recent years alone are a bad guide</h2>` +
-    `<p class="fx-lead">The published TSP returns start in Dec 2019: a strong run for stocks and a poor one for bonds. A model that learns only from those years ` +
-    `expects that to continue. RiskPath now learns from ${first}, including the 2000–02 and 2008 crashes and the 2022 bond sell-off.</p>` +
-    pairHtml + `<div class="fx-key"><span><i style="background:${grey}"></i>Dec 2019 – Aug 2026 only</span><span><i style="background:${blue}"></i>${first} – ${last}</span></div></div>` +
-
-    `<div class="fx-card"><h2><span class="fx-num">2</span>Better return forecasts at the same risk</h2>` +
-    `<p class="fx-lead">We fixed the risk level and changed only how future returns are estimated. The old way used recent average returns. ` +
-    `The new way (Black-Litterman) starts from what a typical diversified investor must expect, then moves toward history only as far as the data justify. ` +
-    `Tested out of sample since ${oos}, with trading costs.</p>` +
-    `<div class="fx-big"><div><strong>${Number(b8.sharpe).toFixed(2)} vs ${Number(m8.sharpe).toFixed(2)}</strong><span>Sharpe ratio at 8% volatility (higher is better)</span></div>` +
-    `<div><strong>${pct(b8.annual_turnover, 0)} vs ${pct(m8.annual_turnover, 0)}</strong><span>Trading per year (lower is cheaper)</span></div></div>` +
-    `<img src="./findings/risk_matched_8pct.png" alt="Growth of one dollar, Black-Litterman vs sample means at the same 8% volatility target" loading="lazy">` +
-    `<table class="fx-table"><thead><tr><th>Volatility target</th><th>Sharpe, new</th><th>Sharpe, old</th><th>Return/yr, new</th><th>Return/yr, old</th></tr></thead><tbody>${matchedRows}</tbody></table></div>` +
-
-    `<div class="fx-card"><h2><span class="fx-num">3</span>What a moderate saver gets now</h2>` +
-    `<p class="fx-lead">For a risk score of 50 out of 100, the old model put almost everything in the G Fund. The new one holds about ${equity(after)} in stocks. ` +
-    `The F Fund still gets nothing today: the G Fund pays a similar Treasury yield with no price risk, which is unique to the TSP.</p>` +
-    `<div style="font-size:13px;color:#424245">Before (recent years, old method) · ${equity(before)} stocks</div>${stack(before)}` +
-    `<div style="font-size:13px;color:#424245">Now (full history, Black-Litterman) · ${equity(after)} stocks</div>${stack(after)}${legend}</div>` +
-
-    `<div class="fx-card"><h2><span class="fx-num">4</span>Where the model is still wrong</h2>` +
-    `<p class="fx-lead">Each year we asked the model for a range covering 90% of next year's outcomes, then checked what happened. ` +
-    `The actual result fell below the range in ${misses.length} of ${detail.length} years, against about 1 in 20 expected. ` +
-    `The model resamples past six-month periods, so it understates how fast losses pile up in a crash. Treat the downside numbers in the tools as optimistic.</p>` +
-    timeline + `<div class="fx-key"><span><i style="background:#eef8f2;border:1px solid #167a53"></i>Outcome within or above the range</span><span><i style="background:#b23c41"></i>Worse than the range</span></div></div>` +
-
-    `<div class="fx-card"><h2>Try it</h2><div class="fx-how">` +
-    `<a href="./?view=portfolio"><strong>Portfolio</strong><p>Enter a goal, your monthly saving and the largest loss you can accept. Get a plan that passes the risk check, or the smallest change that would.</p><em>Plan a goal →</em></a>` +
-    `<a href="./?view=research"><strong>Research</strong><p>Pick a risk score and horizon. See the allocation, the range of outcomes, the efficient frontier and stress scenarios.</p><em>Explore the model →</em></a>` +
-    `<a href="./holdings.html"><strong>Holdings</strong><p>Compare what you hold with a saved target. Stays in your browser.</p><em>Check holdings →</em></a>` +
+    `<div class="ov-section" id="how"><h2>How it works</h2><p class="ov-sub">Three steps, from data to a plan.</p><div class="ov-steps">` +
+    `<div class="ov-card"><span class="ov-step">1</span><h3>Real market history</h3><p>Monthly returns for the G, F, C, S and I funds from ${first} to ${last}: ` +
+    `the 2000–02 and 2008 crashes, COVID and the 2022 bond sell-off are all in it. Published TSP returns since Dec 2019; earlier months rebuilt from public index data.</p>` +
+    `<div class="ov-note">Why so long? The years since Dec 2019 alone show US stocks at ${pct(sample.TSP_C.published_window_mean_ann)} a year and bonds at ${pct(sample.TSP_F.published_window_mean_ann)}. ` +
+    `Over the full history it is ${pct(sample.TSP_C.full_mean_ann)} and ${pct(sample.TSP_F.full_mean_ann)}.</div></div>` +
+    `<div class="ov-card"><span class="ov-step">2</span><h3>A fund mix for your risk level</h3><p>Expected returns start from what a typical diversified investor must expect, then move toward history only as far as the data support ` +
+    `(Black-Litterman). The model then picks the mix with the best expected return for your risk level, within fund limits.</p>${mixes}${legend}</div>` +
+    `<div class="ov-card"><span class="ov-step">3</span><h3>Thousands of possible futures</h3><p>It builds 2,000 futures from real six-month stretches of history, adds your monthly savings and trading costs, ` +
+    `then counts how often you reach the goal and how often the plan falls more than you said you can accept.</p>` +
+    `<div class="ov-note">A plan is shown only if the chance of breaking your loss limit stays under your threshold, checked on a separate set of simulations.</div></div>` +
     `</div></div>` +
-    `<p class="fx-foot">Data: ${rows.length} monthly returns, ${first} – ${last}. Published TSP returns from Dec 2019; earlier months use public index data ` +
+
+    `<div class="ov-section"><h2>What you can do</h2><p class="ov-sub">Three tools, one dataset.</p><div class="ov-tools">` +
+    `<a class="ov-tool" href="./?view=portfolio"><span class="ov-tag">Portfolio</span><h3>Plan a goal</h3><p>Tell it your starting amount, monthly saving, horizon, goal and the largest fall you can live with.</p>` +
+    `<div class="ov-example"><strong>Example.</strong> ${usd(inp.initial)} today, ${usd(inp.contribution)} a month, a ${usd(inp.goal)} goal in ${inp.years} years (today's dollars), at most a ${inp.max_drawdown}% fall. ` +
+    `Chance of reaching it: <strong>${whole(cur.success)}</strong>. To get above ${inp.confidence}%: ${esc(altText)}.</div><em>Plan a goal →</em></a>` +
+    `<a class="ov-tool" href="./?view=research"><span class="ov-tag">Research</span><h3>Understand the mix</h3><p>Pick a risk level and horizon.</p>` +
+    `<ul><li>Which funds the model holds</li><li>Range of outcomes over time</li><li>Risk and past crises</li><li>How stable the weights are</li></ul><em>Explore the model →</em></a>` +
+    `<a class="ov-tool" href="./holdings.html"><span class="ov-tag">Holdings</span><h3>Check your account</h3><p>Enter what you hold and compare it with a saved target. Nothing leaves your browser.</p><em>Check holdings →</em></a>` +
+    `</div></div>` +
+
+    `<div class="ov-section"><h2>How well it works</h2><p class="ov-sub">Tested the honest way: each decision uses only data available at that time.</p><div class="ov-two">` +
+    `<div class="ov-card"><h3>If you had followed it since ${oos}</h3><p>Rebalanced every quarter, after 15 bp trading costs.</p>` +
+    `<table class="ov-table"><thead><tr><th></th><th>Return / yr</th><th>Worst 12 months</th><th>Largest fall</th><th>Avg. stocks</th></tr></thead><tbody>${trackRows}</tbody></table>` +
+    `<p style="margin-top:12px;font-size:13px;color:#6e6e73">Lower risk levels give up return for smaller falls. Past results do not guarantee future ones.</p></div>` +
+    `<div class="ov-card"><h3>Know its limits</h3><p>Each year we asked for a range covering 90% of next year's outcomes, then checked. The result was worse than the range in ` +
+    `<strong>${misses.length} of ${detail.length}</strong> years, about 1 in ${Math.round(detail.length / Math.max(misses.length, 1))} instead of 1 in 20. ` +
+    `Crashes are worse than the simulations suggest, so treat the downside numbers as optimistic.</p>${timeline}` +
+    `<div class="ov-key"><span><i style="background:#eef8f2;border:1px solid #167a53"></i>Within or above the range</span><span><i style="background:#b23c41"></i>Worse than the range</span></div></div>` +
+    `</div></div>` +
+
+    `<p class="ov-foot">Data: ${rows.length} monthly returns, ${first} – ${last}. Published TSP returns from Dec 2019; earlier months use public index data ` +
     `(Ken French Data Library, FRED Treasury yields) built to match each fund. Research and education, not investment advice.<br>` +
-    `<a href="${study}" target="_blank" rel="noopener">Full study ↗</a><a href="https://github.com/Caydenwan/RiskPath-Institutional#readme" target="_blank" rel="noopener">Methodology ↗</a></p>` +
+    `<a href="${study}" target="_blank" rel="noopener">Full study ↗</a><a href="https://github.com/Caydenwan/RiskPath-Institutional#readme" target="_blank" rel="noopener">Methodology ↗</a><a href="https://github.com/Caydenwan/RiskPath-Institutional" target="_blank" rel="noopener">Source code ↗</a></p>` +
     '</section>';
 }
 html = replaceBetween(html, '<!--findings-->', '<!--/findings-->', findings);

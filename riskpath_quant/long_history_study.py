@@ -28,6 +28,7 @@ from scipy.optimize import minimize
 from engine import metrics
 from estimation import black_litterman, moments, window_plan
 from forecast import forecast_paths
+from goal_planner import calculate_goal
 from personal import robust_terms
 from public_research import ASSETS, CAPS, REFERENCE, public_allocate
 
@@ -277,6 +278,23 @@ def current_allocations(r: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+EXAMPLE_PLAN = dict(initial=100000, contribution=500, years=10, goal=250000, inflation=2.5, max_drawdown=20,
+                    risk_limit=10, confidence=80)
+
+
+def example_plan(r: pd.DataFrame) -> dict:
+    """The website's default goal-planner case, computed on the same data for the home page."""
+    as_of = (r.index[-1] + pd.offsets.MonthBegin(1)).date().isoformat()
+    p = dict(profile='personal', planner=True, source='public', cost=15, scenario='baseline', lookback='auto',
+             as_of=as_of, **EXAMPLE_PLAN)
+    g = calculate_goal(r, p, public=True)
+    keep = ('kind', 'monthly', 'years', 'success', 'risk', 'median', 'verified')
+    return {'inputs': EXAMPLE_PLAN, 'as_of': as_of, 'target_nominal': g['current']['target'],
+            'current': {k: g['current'].get(k) for k in keep},
+            'weights': dict(zip(ASSETS, map(float, g['assetWeights']))),
+            'alternatives': [{k: a.get(k) for k in keep} for a in g['alternatives']]}
+
+
 # ---------------------------------------------------------------------------
 # Report
 # ---------------------------------------------------------------------------
@@ -457,6 +475,7 @@ def main() -> None:
         'risk_matched': matched.to_dict(orient='records'),
     }
     (out / 'summary.json').write_text(json.dumps(summary, indent=2, default=float) + '\n')
+    (out / 'example_plan.json').write_text(json.dumps(example_plan(r), indent=2, default=float) + '\n')
     print(bt.round(4).to_string(index=False))
     print(calib.round(3).to_string(index=False))
     print(matched.round(4).to_string(index=False))
