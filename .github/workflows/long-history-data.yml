@@ -38,7 +38,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          git add riskpath_quant/data riskpath_quant/long_history_outputs web/public-long-history-returns.csv web/index.html
+          git add riskpath_quant/data riskpath_quant/long_history_outputs web/public-long-history-returns.csv web/index.html web/findings
           if git diff --cached --quiet; then
             echo 'No changes.'
           else

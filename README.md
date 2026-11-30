@@ -2,7 +2,7 @@
 
 **Goal-based portfolio planning and multi-asset allocation, tested out of sample on 36 years of data.**
 
-[Launch Portfolio](https://riskpath-workbench.vercel.app/?view=portfolio) · [Launch Research](https://riskpath-workbench.vercel.app/?view=research) · [Long-history study](riskpath_quant/long_history_outputs/long_history_research.md) · [Numerical tests](https://github.com/Caydenwan/RiskPath-Institutional/actions/workflows/riskpath-regression.yml)
+[Findings](https://riskpath-workbench.vercel.app/) · [Portfolio](https://riskpath-workbench.vercel.app/?view=portfolio) · [Research](https://riskpath-workbench.vercel.app/?view=research) · [Long-history study](riskpath_quant/long_history_outputs/long_history_research.md) · [Numerical tests](https://github.com/Caydenwan/RiskPath-Institutional/actions/workflows/riskpath-regression.yml)
 
 ## Question
 
@@ -11,6 +11,9 @@ A saver gives a goal, a monthly contribution, a horizon and the largest drawdown
 The public version uses the five funds of the US Thrift Savings Plan (G, F, C, S, I): a small, real universe that anyone can check.
 
 ## Data
+
+Details: [public_data.md](riskpath_quant/public_data.md).
+
 
 | | |
 |---|---|
@@ -66,11 +69,9 @@ Proxy construction is in [long_history_data.py](riskpath_quant/long_history_data
 
 Full tables, crisis drawdowns and current allocations: [long_history_research.md](riskpath_quant/long_history_outputs/long_history_research.md).
 
-## Also in the repo
+## One dataset, real market data only
 
-- **28-ETF mode** (owner-only data): the same engine on a wider ETF universe with sleeve constraints. Vendor price history is not redistributed.
-- **Institutional lab**: policy, minimum variance, mean-variance, risk budgeting, CVaR and liability-aware allocation for two illustrative mandates. Its checked-in results use synthetic returns and test the code, not investment performance. See [institutional_research.md](riskpath_quant/institutional_research.md).
-- **Holdings page**: compare your own positions with a saved target, stored only in your browser.
+The site and the study use only the dataset above. Earlier options (a private 28-ETF feed with an API key, CSV upload, synthetic demo data and the synthetic institutional experiment) were removed to keep one consistent, checkable source; they are preserved on the `archive/etf-api-institutional-ui` branch. The **Holdings** page, which compares your own positions with a saved target in your browser, is still available.
 
 ## Limitations
 
