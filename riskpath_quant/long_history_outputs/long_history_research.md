@@ -108,7 +108,7 @@ stationary blocks, volatility scaling of resampled returns, or a regime componen
 | 30 | Previous model, last 81 months | 97.5% | 0.0% | 2.0% | 0.0% | 0.5% |
 | 30 | Black-Litterman, full history | 66.9% | 0.0% | 26.3% | 4.6% | 2.2% |
 | 50 | Previous model, last 81 months | 90.1% | 0.0% | 7.2% | 0.0% | 2.8% |
-| 50 | Black-Litterman, full history | 44.7% | 0.0% | 43.8% | 7.6% | 3.8% |
+| 50 | Black-Litterman, full history | 44.7% | 0.0% | 43.8% | 7.6% | 3.9% |
 | 70 | Previous model, last 81 months | 55.0% | 0.0% | 31.4% | 0.0% | 13.6% |
 | 70 | Black-Litterman, full history | 24.0% | 0.0% | 55.0% | 13.4% | 7.6% |
 
