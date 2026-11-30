@@ -13,8 +13,6 @@ on:
       - riskpath_quant/public_research.py
       - riskpath_quant/personal.py
       - riskpath_quant/goal_planner.py
-      - riskpath_quant/site_data.py
-      - riskpath_quant/web_api.py
       - riskpath_quant/scenarios.py
       - .github/workflows/long-history-data.yml
 permissions:
@@ -36,18 +34,17 @@ jobs:
         run: python riskpath_quant/long_history_data.py
       - name: Run long-history study
         run: cd riskpath_quant && python long_history_study.py
-      - name: Precompute website data and copy the browser engine
-        run: cd riskpath_quant && python site_data.py
       - name: Commit refreshed data and results
         shell: bash
         run: |
           set -euo pipefail
-          git add riskpath_quant/data riskpath_quant/long_history_outputs web/public-long-history-returns.csv web/public-economic-phases.csv web/data web/py
+          git add riskpath_quant/data riskpath_quant/long_history_outputs web/public-long-history-returns.csv web/public-economic-phases.csv
           if git diff --cached --quiet; then
             echo 'No changes.'
           else
             git config user.name 'github-actions[bot]'
             git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
             git commit -m 'Refresh long-history data and study outputs [skip ci]'
+            git pull --rebase
             git push
           fi
