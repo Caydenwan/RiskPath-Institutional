@@ -2,11 +2,11 @@
 import numpy as np
 from scipy.optimize import minimize
 from engine import metrics,validate
-from estimation import moments,window_plan
+from estimation import moments,window_plan,black_litterman
 from forecast import forecast_paths
-from personal import personal_allocate,ASSET_CAPS,SLEEVE_CAPS
+from personal import personal_allocate,personal_reference,ASSET_CAPS,SLEEVE_CAPS
 from institutional import ASSETS,G,spec,allocate
-from public_research import ASSETS as PUB_ASSETS, CAPS as PUB_CAPS, G as PUB_G, public_allocate,public_shock
+from public_research import ASSETS as PUB_ASSETS, CAPS as PUB_CAPS, G as PUB_G, REFERENCE as PUB_REFERENCE, public_allocate,public_shock
 
 def forecast_options(p,r,w,public=False):
     selection=p.get('lookback','auto')
@@ -63,12 +63,15 @@ def allocation_diagnostics(r,p,w,public=False,recipe=None,covariance_override=No
     return result
 
 def frontier(r,p,w,public=False):
-    avg,s=moments(r.to_numpy(),p.get('lookback','auto'))
+    lookback=p.get('lookback','auto')
+    s=moments(r.to_numpy(),lookback)[1]
+    sample=r.to_numpy()[-window_plan(len(r),lookback)[0][-1]:]
     if public:
-        mu=avg.copy();mu[2:]=.25*avg[2:]+.75*avg[2:].mean()
+        mu=black_litterman(sample,s,PUB_REFERENCE,cash=0)
         cap=PUB_CAPS; a=PUB_G; lo=np.zeros(3);hi=np.array([1.,.85,.8])
     else:
-        mu=.25*avg+.75*(G.T@((G@avg)/G.sum(axis=1)))
+        reference=personal_reference() if p.get('profile')=='personal' else spec(p['mandate'])[1]
+        mu=black_litterman(sample,s,reference,cash=0)
         a=G
         if p.get('profile')=='personal': cap=ASSET_CAPS;lo=np.zeros(len(G));hi=SLEEVE_CAPS
         else:

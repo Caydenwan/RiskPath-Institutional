@@ -2,7 +2,6 @@ import numpy as np
 import pandas as pd
 import pytest
 from institutional import *
-from download_returns import monthly_returns
 
 @pytest.mark.parametrize('mandate',list(POLICY))
 @pytest.mark.parametrize('method',['policy','minvar','utility','risk_budget','cvar'])
@@ -30,10 +29,3 @@ def test_risk_and_stress():
 def test_funding():
     a=pd.Series([.1,-.02]); l=pd.Series([.05,.01]); f=funding(a,l)
     assert f.iloc[-1]==pytest.approx(.9*1.1*.98/(1.05*1.01))
-
-def test_monthly_ingestion():
-    p=pd.DataFrame(100.,index=pd.date_range('2023-01-31',periods=5,freq=pd.offsets.MonthEnd()),columns=ASSETS)
-    p.iloc[0,-1]=np.nan; p.iloc[2]*=1.1
-    r=monthly_returns(p,'2023-05-15'); assert len(r)==2 and r.iloc[0,0]==pytest.approx(.1)
-    p.iloc[3,0]=np.nan
-    with pytest.raises(ValueError): monthly_returns(p,'2023-05-15')

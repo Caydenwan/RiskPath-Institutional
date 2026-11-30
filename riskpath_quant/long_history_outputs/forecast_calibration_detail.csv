@@ -1,0 +1,101 @@
+years,training,origin,p5,p50,p95,actual,inside,below,above
+1,Last 81 months only,2000-06-30,1.008654,1.138376,1.251863,0.951208,False,True,False
+1,Last 81 months only,2001-06-30,0.964644,1.112666,1.243689,0.965389,True,False,False
+1,Last 81 months only,2002-06-30,0.935379,1.061046,1.210978,1.071536,True,False,False
+1,Last 81 months only,2003-06-30,0.902469,1.028792,1.186384,1.139579,True,False,False
+1,Last 81 months only,2004-06-30,0.918874,1.055888,1.232459,1.089957,True,False,False
+1,Last 81 months only,2005-06-30,0.931477,1.063146,1.230231,1.075670,True,False,False
+1,Last 81 months only,2006-06-30,0.940365,1.076543,1.214251,1.154222,True,False,False
+1,Last 81 months only,2007-06-30,0.972184,1.099233,1.213484,0.972479,True,False,False
+1,Last 81 months only,2008-06-30,0.976902,1.087359,1.195351,0.872535,False,True,False
+1,Last 81 months only,2009-06-30,0.798407,1.054275,1.182894,1.129198,True,False,False
+1,Last 81 months only,2010-06-30,0.797572,1.053836,1.260455,1.198791,True,False,False
+1,Last 81 months only,2011-06-30,0.818766,1.097315,1.296214,1.041057,True,False,False
+1,Last 81 months only,2012-06-30,0.809843,1.076141,1.272182,1.109425,True,False,False
+1,Last 81 months only,2013-06-30,0.845097,1.093437,1.248571,1.152398,True,False,False
+1,Last 81 months only,2014-06-30,0.883767,1.107522,1.237745,1.034067,True,False,False
+1,Last 81 months only,2015-06-30,0.995437,1.101699,1.219486,1.015066,True,False,False
+1,Last 81 months only,2016-06-30,0.975419,1.075355,1.168595,1.107399,True,False,False
+1,Last 81 months only,2017-06-30,0.982405,1.076733,1.159806,1.077333,True,False,False
+1,Last 81 months only,2018-06-30,0.991504,1.081649,1.160978,1.070584,True,False,False
+1,Last 81 months only,2019-06-30,0.977429,1.073167,1.156287,1.058949,True,False,False
+1,Last 81 months only,2020-06-30,0.964730,1.065205,1.149405,1.234605,False,False,True
+1,Last 81 months only,2021-06-30,0.972934,1.093591,1.236696,0.871370,False,True,False
+1,Last 81 months only,2022-06-30,0.906602,1.088725,1.250282,1.108301,True,False,False
+1,Last 81 months only,2023-06-30,0.862541,1.071774,1.244117,1.127344,True,False,False
+1,Last 81 months only,2024-06-30,0.861994,1.065220,1.240825,1.120565,True,False,False
+1,Last 81 months only,2025-06-30,0.899157,1.096497,1.241993,1.165449,True,False,False
+1,All history to date (up to 240 months),2000-06-30,1.014593,1.138720,1.257052,0.951208,False,True,False
+1,All history to date (up to 240 months),2001-06-30,0.971994,1.108275,1.242057,0.965389,False,True,False
+1,All history to date (up to 240 months),2002-06-30,0.944938,1.076629,1.224227,1.071536,True,False,False
+1,All history to date (up to 240 months),2003-06-30,0.915441,1.049027,1.202163,1.139579,True,False,False
+1,All history to date (up to 240 months),2004-06-30,0.928446,1.080683,1.252632,1.089957,True,False,False
+1,All history to date (up to 240 months),2005-06-30,0.940670,1.082812,1.232453,1.075670,True,False,False
+1,All history to date (up to 240 months),2006-06-30,0.956249,1.093641,1.231039,1.154222,True,False,False
+1,All history to date (up to 240 months),2007-06-30,0.973308,1.104555,1.221165,0.972479,False,True,False
+1,All history to date (up to 240 months),2008-06-30,0.963534,1.082477,1.202908,0.872535,False,True,False
+1,All history to date (up to 240 months),2009-06-30,0.806619,1.053529,1.193896,1.129198,True,False,False
+1,All history to date (up to 240 months),2010-06-30,0.816504,1.064341,1.243180,1.198791,True,False,False
+1,All history to date (up to 240 months),2011-06-30,0.826104,1.094994,1.268199,1.041057,True,False,False
+1,All history to date (up to 240 months),2012-06-30,0.833898,1.084992,1.247518,1.109425,True,False,False
+1,All history to date (up to 240 months),2013-06-30,0.861805,1.097158,1.248479,1.152398,True,False,False
+1,All history to date (up to 240 months),2014-06-30,0.919864,1.104595,1.223032,1.034067,True,False,False
+1,All history to date (up to 240 months),2015-06-30,0.927996,1.094481,1.205800,1.015066,True,False,False
+1,All history to date (up to 240 months),2016-06-30,0.910278,1.074173,1.191005,1.107399,True,False,False
+1,All history to date (up to 240 months),2017-06-30,0.912172,1.074322,1.197642,1.077333,True,False,False
+1,All history to date (up to 240 months),2018-06-30,0.958846,1.081298,1.200533,1.070584,True,False,False
+1,All history to date (up to 240 months),2019-06-30,0.963913,1.075406,1.178122,1.058949,True,False,False
+1,All history to date (up to 240 months),2020-06-30,0.959035,1.066454,1.178121,1.234605,False,False,True
+1,All history to date (up to 240 months),2021-06-30,0.973928,1.095112,1.230802,0.871370,False,True,False
+1,All history to date (up to 240 months),2022-06-30,0.907616,1.085275,1.235201,1.108301,True,False,False
+1,All history to date (up to 240 months),2023-06-30,0.874942,1.076091,1.226895,1.127344,True,False,False
+1,All history to date (up to 240 months),2024-06-30,0.873465,1.072565,1.236982,1.120565,True,False,False
+1,All history to date (up to 240 months),2025-06-30,0.912756,1.093187,1.222040,1.165449,True,False,False
+3,Last 81 months only,2000-06-30,1.205605,1.455479,1.738180,0.983977,False,True,False
+3,Last 81 months only,2001-06-30,1.081869,1.369903,1.687091,1.178837,True,False,False
+3,Last 81 months only,2002-06-30,0.944984,1.185255,1.492891,1.330947,True,False,False
+3,Last 81 months only,2003-06-30,0.865637,1.089587,1.403693,1.336083,True,False,False
+3,Last 81 months only,2004-06-30,0.911504,1.186819,1.539552,1.353250,True,False,False
+3,Last 81 months only,2005-06-30,0.940256,1.199116,1.521645,1.207394,True,False,False
+3,Last 81 months only,2006-06-30,0.995923,1.242147,1.526629,0.979383,False,True,False
+3,Last 81 months only,2007-06-30,1.074973,1.311835,1.578462,0.958149,False,True,False
+3,Last 81 months only,2008-06-30,1.068003,1.278763,1.517908,1.181125,True,False,False
+3,Last 81 months only,2009-06-30,0.715698,1.089335,1.447226,1.409249,True,False,False
+3,Last 81 months only,2010-06-30,0.716498,1.127940,1.599225,1.384572,True,False,False
+3,Last 81 months only,2011-06-30,0.773236,1.226181,1.725780,1.330990,True,False,False
+3,Last 81 months only,2012-06-30,0.807214,1.204591,1.645789,1.322054,True,False,False
+3,Last 81 months only,2013-06-30,0.877132,1.276386,1.665303,1.209611,True,False,False
+3,Last 81 months only,2014-06-30,0.948488,1.323209,1.642807,1.162377,True,False,False
+3,Last 81 months only,2015-06-30,1.130777,1.352891,1.635710,1.211013,True,False,False
+3,Last 81 months only,2016-06-30,1.044897,1.224185,1.433088,1.277247,True,False,False
+3,Last 81 months only,2017-06-30,1.058946,1.235553,1.418216,1.221366,True,False,False
+3,Last 81 months only,2018-06-30,1.103432,1.258702,1.424791,1.399664,True,False,False
+3,Last 81 months only,2019-06-30,1.053928,1.222980,1.399604,1.139215,True,False,False
+3,Last 81 months only,2020-06-30,1.006777,1.192170,1.371396,1.192308,True,False,False
+3,Last 81 months only,2021-06-30,1.077866,1.314764,1.640427,1.088722,True,False,False
+3,Last 81 months only,2022-06-30,0.948363,1.255819,1.599334,1.400076,True,False,False
+3,Last 81 months only,2023-06-30,0.837406,1.182753,1.589159,1.472268,True,False,False
+3,All history to date (up to 240 months),2000-06-30,1.207870,1.466723,1.748901,0.983977,False,True,False
+3,All history to date (up to 240 months),2001-06-30,1.078972,1.357505,1.682913,1.178837,True,False,False
+3,All history to date (up to 240 months),2002-06-30,0.987632,1.250528,1.554133,1.330947,True,False,False
+3,All history to date (up to 240 months),2003-06-30,0.911171,1.157667,1.483435,1.336083,True,False,False
+3,All history to date (up to 240 months),2004-06-30,0.968013,1.254936,1.643760,1.353250,True,False,False
+3,All history to date (up to 240 months),2005-06-30,0.999146,1.269374,1.603771,1.207394,True,False,False
+3,All history to date (up to 240 months),2006-06-30,1.043250,1.301065,1.607970,0.979383,False,True,False
+3,All history to date (up to 240 months),2007-06-30,1.095052,1.328446,1.597620,0.958149,False,True,False
+3,All history to date (up to 240 months),2008-06-30,1.034648,1.273705,1.544364,1.181125,True,False,False
+3,All history to date (up to 240 months),2009-06-30,0.769102,1.110356,1.444853,1.409249,True,False,False
+3,All history to date (up to 240 months),2010-06-30,0.775052,1.151573,1.579056,1.384572,True,False,False
+3,All history to date (up to 240 months),2011-06-30,0.838073,1.258982,1.664977,1.330990,True,False,False
+3,All history to date (up to 240 months),2012-06-30,0.879408,1.246474,1.636745,1.322054,True,False,False
+3,All history to date (up to 240 months),2013-06-30,0.920820,1.290853,1.659774,1.209611,True,False,False
+3,All history to date (up to 240 months),2014-06-30,0.998831,1.329494,1.616564,1.162377,True,False,False
+3,All history to date (up to 240 months),2015-06-30,0.989461,1.302840,1.578258,1.211013,True,False,False
+3,All history to date (up to 240 months),2016-06-30,0.923859,1.215242,1.499358,1.277247,True,False,False
+3,All history to date (up to 240 months),2017-06-30,0.930184,1.227758,1.494789,1.221366,True,False,False
+3,All history to date (up to 240 months),2018-06-30,0.970160,1.255091,1.523692,1.399664,True,False,False
+3,All history to date (up to 240 months),2019-06-30,1.001782,1.230479,1.451986,1.139215,True,False,False
+3,All history to date (up to 240 months),2020-06-30,0.992466,1.207242,1.434272,1.192308,True,False,False
+3,All history to date (up to 240 months),2021-06-30,1.040001,1.307494,1.604174,1.088722,True,False,False
+3,All history to date (up to 240 months),2022-06-30,0.938363,1.257957,1.579704,1.400076,True,False,False
+3,All history to date (up to 240 months),2023-06-30,0.864122,1.200926,1.571880,1.472268,True,False,False

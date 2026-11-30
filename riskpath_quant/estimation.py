@@ -54,3 +54,44 @@ def estimate_meta(n,selection='auto',returns=None):
     result=dict(selection=str(selection),windows=ws,weights=weights.tolist(),common_months=n,longest=ws[-1],tail_observations=ws[-1]*.05,covariance_method='Ledoit-Wolf correlation shrinkage')
     if returns is not None: result['shrinkage']=[correlation_shrinkage(np.asarray(returns)[-k:])[1] for k in ws]
     return result
+
+
+def black_litterman(sample, cov, reference, cash=0, risk_aversion=2.5, tau=0.05, view_weight=1.0):
+    """Annual expected returns: equilibrium prior, updated by the sample's own excess means.
+
+    Why: raw trailing means are very noisy, and mean-variance optimizers amplify that
+    noise (a fund with a bad recent run gets zero weight, a hot one gets the cap).
+
+    Steps
+    1. Prior (reverse optimization): an investor holding `reference` with risk aversion
+       delta must expect excess returns  pi = delta * Sigma * w_ref.
+    2. Views: each asset's historical mean return in excess of the cash asset, q.
+       View uncertainty is the sampling variance of an annualized mean,
+       omega_i = 144 * var(monthly excess_i) / n, so short samples barely move the prior
+       and long samples move it more.
+    3. Posterior (P = identity):  mu = pi + tau*Sigma (tau*Sigma + Omega)^-1 (q - pi).
+    4. Add back the current cash rate (average of the last 12 monthly cash returns).
+    """
+    x = np.asarray(sample, dtype=float)
+    cov = np.asarray(cov, dtype=float)
+    w_ref = np.asarray(reference, dtype=float)
+    n, p = x.shape
+    if n < 12 or cov.shape != (p, p) or w_ref.shape != (p,) or not np.isclose(w_ref.sum(), 1):
+        raise ValueError('Black-Litterman needs >=12 months, matching covariance and reference weights')
+
+    excess = x - x[:, [cash]]
+    views = 12 * excess.mean(axis=0)
+    view_var = np.maximum(144 * excess.var(axis=0, ddof=1) / n, 1e-10)
+
+    prior = risk_aversion * cov @ w_ref
+    prior = prior - prior[cash]                      # excess over cash; cash itself is zero
+    scaled = tau * cov
+    if view_weight > 0:                              # < 1 trusts the views less; 0 = prior only
+        posterior = prior + scaled @ np.linalg.solve(scaled + np.diag(view_var / view_weight), views - prior)
+    else:
+        posterior = prior
+
+    cash_rate = 12 * x[-12:, cash].mean()
+    mu = cash_rate + posterior
+    mu[cash] = cash_rate
+    return mu

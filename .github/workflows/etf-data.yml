@@ -1,0 +1,55 @@
+name: ETF data and site build
+# Downloads ETF prices (kept private, never committed) and public factors, rebuilds the
+# factor backfill and the website data, and commits only derived results.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '41 15 9 * *'   # monthly
+  push:
+    paths:
+      - riskpath_quant/etf_data.py
+      - riskpath_quant/backfill.py
+      - riskpath_quant/etf_site.py
+      - riskpath_quant/etf_universe.py
+      - riskpath_quant/etf_model.py
+      - riskpath_quant/personal.py
+      - riskpath_quant/estimation.py
+      - .github/workflows/etf-data.yml
+permissions:
+  contents: write
+concurrency:
+  group: etf-data-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r riskpath_quant/requirements.txt matplotlib==3.9.2 yfinance
+      - name: Download ETF prices (private) and public factors
+        run: cd riskpath_quant && python etf_data.py
+      - name: Backfill each ETF to 1990 with a factor model (private), publish fit table
+        run: cd riskpath_quant && python backfill.py
+      - name: Precompute the website (weights, track record, simulated wealth tables)
+        run: cd riskpath_quant && python etf_site.py
+      - name: Check no raw prices are staged
+        run: test -z "$(git status --porcelain riskpath_quant/private_data)"
+      - name: Commit derived results only
+        shell: bash
+        run: |
+          set -euo pipefail
+          git add riskpath_quant/data/factors.csv riskpath_quant/long_history_outputs/etf_coverage.csv \
+                  riskpath_quant/long_history_outputs/etf_backfill.csv web/data/site.json web/data/paths.bin
+          if git diff --cached --quiet; then
+            echo 'No changes.'
+          else
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m 'Refresh ETF model and website data [skip ci]'
+            git pull --rebase
+            git push
+          fi

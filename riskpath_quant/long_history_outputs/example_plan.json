@@ -1,0 +1,59 @@
+{
+  "inputs": {
+    "initial": 100000,
+    "contribution": 500,
+    "years": 10,
+    "goal": 250000,
+    "inflation": 2.5,
+    "max_drawdown": 20,
+    "risk_limit": 10,
+    "confidence": 80
+  },
+  "as_of": "2026-10-01",
+  "target_nominal": 320021.13604908914,
+  "current": {
+    "kind": null,
+    "monthly": 500.0,
+    "years": 10,
+    "success": 0.4635,
+    "risk": 0.039,
+    "median": 314772.85993121157,
+    "verified": false
+  },
+  "weights": {
+    "TSP_G": 0.5580475835820359,
+    "TSP_F": 3.5950884078110286e-17,
+    "TSP_C": 0.35046853059420474,
+    "TSP_S": 0.06126797244986804,
+    "TSP_I": 0.03021591337389139
+  },
+  "alternatives": [
+    {
+      "kind": "contribution",
+      "monthly": 850.0,
+      "years": 10,
+      "success": 0.853,
+      "risk": 0.039,
+      "median": 379479.71652801085,
+      "verified": true
+    },
+    {
+      "kind": "timeline",
+      "monthly": 500.0,
+      "years": 13,
+      "success": 0.846,
+      "risk": 0.052,
+      "median": 420720.79639133916,
+      "verified": true
+    },
+    {
+      "kind": "combined",
+      "monthly": 750.0,
+      "years": 11,
+      "success": 0.88,
+      "risk": 0.0445,
+      "median": 400285.70052308845,
+      "verified": true
+    }
+  ]
+}

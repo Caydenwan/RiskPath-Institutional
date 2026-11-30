@@ -2,7 +2,7 @@
 import numpy as np
 import pandas as pd
 from scipy.optimize import minimize
-from estimation import moments, estimate_meta, window_plan
+from estimation import moments, estimate_meta, window_plan, black_litterman
 from personal import preference, robust_terms
 from engine import validate
 from forecast import forecast_paths
@@ -14,6 +14,9 @@ GROUPS=['cash','rates','equity']
 G=np.array([[1,0,0,0,0],[0,1,0,0,0],[0,0,1,1,1]],dtype=float)
 CAPS=np.array([1.,.85,.55,.35,.45])
 SHOCK_GROUP=np.array([0,2,1,1,1])
+# Black-Litterman reference: an illustrative global 60/40 split across the TSP funds
+# (US equity split roughly by market cap between C and S; I = developed ex US).
+REFERENCE=np.array([0.,.40,.36,.08,.16])
 
 def public_shock(x,state,rng):
     out=x.copy(); active=state>0
@@ -24,14 +27,13 @@ def public_shock(x,state,rng):
     out[active]=np.expm1(np.clip(np.log1p(x[active])+shift+load*common[:,None],-8,3))
     return out
 
-def public_allocate(r,score,years,selection='auto',robust_strength=1.,prior=None,turnover_penalty=0.):
+def public_allocate(r,score,years,selection='auto',robust_strength=0.,prior=None,turnover_penalty=0.):
     validate(r)
     if list(r.columns)!=ASSETS: raise ValueError('Invalid TSP fund columns')
     eff,lam=preference(score,years)
-    mu,s=moments(r.to_numpy(),selection)
-    # Shrink equity means toward the equally weighted equity group mean.
-    mu[2:]=.25*mu[2:]+.75*mu[2:].mean()
+    s=moments(r.to_numpy(),selection)[1]
     n=window_plan(len(r),selection)[0][-1]
+    mu=black_litterman(r.to_numpy()[-n:],s,REFERENCE,cash=0)
     def fun(w): return 100*(.5*lam*(w@s@w)-mu@w+robust_terms(w,s,n,robust_strength,prior,turnover_penalty)[0])
     def jac(w): return 100*(lam*(s@w)-mu+robust_terms(w,s,n,robust_strength,prior,turnover_penalty)[1])
     sol=minimize(fun,np.array([1.,0,0,0,0]),jac=jac,method='SLSQP',
@@ -49,7 +51,7 @@ def calculate_public(r,p):
     if p['profile']!='personal' or p['mode']!='forecast': raise ValueError('Public research supports Personal forecasting. Select Advanced ETF data for institutional backtests.')
     if np.any(np.diff(r.index.to_period('M').asi8)!=1) or r.index[-1].to_period('M')>=pd.Timestamp(p['as_of']).to_period('M'): raise ValueError('Require consecutive completed monthly TSP observations')
     selection=p.get('lookback','auto'); meta=estimate_meta(len(r),selection,r.to_numpy())
-    meta.update(first=str(r.index[0].date()),last=str(r.index[-1].date()),training_first=str(r.index[-meta['longest']].date()),provider='USPS Postal Bulletin · TSP five-fund published returns')
+    meta.update(first=str(r.index[0].date()),last=str(r.index[-1].date()),training_first=str(r.index[-meta['longest']].date()),provider='TSP five funds · published returns Dec 2019 onward, Ken French and FRED proxies before')
     w,pref,risk=public_allocate(r,float(p['risk_score']),int(p['years']),selection)
     from research import diagnostics
     research=diagnostics(r,p,w,public=True)

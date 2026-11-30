@@ -29,6 +29,6 @@ def test_sensitivity_reproducible_and_risk_reconciles():
 def test_uncertainty_penalty_does_not_raise_estimated_volatility():
     r,_=simulate(months=70)
     _,baseline=personal_allocate(r,80,10,'auto',robust_strength=0.)
-    _,robust=personal_allocate(r,80,10,'auto')
+    _,robust=personal_allocate(r,80,10,'auto',robust_strength=1.)
     assert robust['mean_uncertainty_penalty']>0
     assert robust['estimated_volatility']<=baseline['estimated_volatility']+1e-7
