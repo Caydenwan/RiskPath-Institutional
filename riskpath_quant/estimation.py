@@ -81,12 +81,15 @@ def black_litterman(sample, cov, reference, cash=0, risk_aversion=2.5, tau=0.05,
 
     excess = x - x[:, [cash]]
     views = 12 * excess.mean(axis=0)
-    view_var = np.maximum(144 * excess.var(axis=0, ddof=1) / n, 1e-10) / view_weight   # <1 trusts views less
+    view_var = np.maximum(144 * excess.var(axis=0, ddof=1) / n, 1e-10)
 
     prior = risk_aversion * cov @ w_ref
     prior = prior - prior[cash]                      # excess over cash; cash itself is zero
     scaled = tau * cov
-    posterior = prior + scaled @ np.linalg.solve(scaled + np.diag(view_var), views - prior)
+    if view_weight > 0:                              # < 1 trusts the views less; 0 = prior only
+        posterior = prior + scaled @ np.linalg.solve(scaled + np.diag(view_var / view_weight), views - prior)
+    else:
+        posterior = prior
 
     cash_rate = 12 * x[-12:, cash].mean()
     mu = cash_rate + posterior

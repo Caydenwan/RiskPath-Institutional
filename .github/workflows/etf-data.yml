@@ -12,7 +12,6 @@ on:
       - riskpath_quant/etf_site.py
       - riskpath_quant/etf_universe.py
       - riskpath_quant/etf_model.py
-      - riskpath_quant/etf_experiment.py
       - riskpath_quant/personal.py
       - riskpath_quant/estimation.py
       - .github/workflows/etf-data.yml
@@ -35,8 +34,6 @@ jobs:
         run: cd riskpath_quant && python etf_data.py
       - name: Backfill each ETF to 1990 with a factor model (private), publish fit table
         run: cd riskpath_quant && python backfill.py
-      - name: Experiment (temporary)
-        run: cd riskpath_quant && python etf_experiment.py
       - name: Precompute the website (weights, track record, simulated wealth tables)
         run: cd riskpath_quant && python etf_site.py
       - name: Check no raw prices are staged

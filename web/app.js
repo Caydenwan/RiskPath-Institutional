@@ -217,7 +217,7 @@ function holdingsTable(level, amount, monthly = null) {
       <td><b>${usd(h.w * amount)}</b></td>${monthly === null ? '' : `<td>${usd(h.w * monthly)}</td>`}</tr>
       <tr class="detail" data-for="${h.t}" hidden><td colspan="${monthly === null ? 4 : 5}">${tickerDetail(h.t)}</td></tr>`).join('')}
     </tbody></table></div>
-    <p class="note">Tap a row for details. Positions under 1% are dropped, so every fund is worth buying.</p>`;
+    <p class="note">Tap a row for details. Positions under 2% are dropped, so every fund is worth buying.</p>`;
 }
 function tickerDetail(t) {
   const x = SITE.tickers[t], [q, cls] = fitQuality(x.r2, t);
@@ -262,7 +262,7 @@ function renderOverview() {
   document.title = 'RiskPath: a 28-ETF portfolio sized for your goal';
   const m = SITE.meta, lv = SITE.levels, b = SITE.benchmark;
   const track = [30, 50, 70].map(l => ({label: `Risk level ${l}`, ...lv[l].track.stats, stocks: lv[l].track.avg_stocks}))
-    .concat([{label: b.name, ...b.stats, stocks: .6}]);
+    .concat([{label: b.name, ...b.stats, stocks: .6}, {label: SITE.benchmark_global.name, ...SITE.benchmark_global.stats, stocks: .6}]);
   const cal = SITE.calibration, misses = cal.filter(c => c.below || c.above);
   $('#app').innerHTML = `
   <section class="hero"><span class="pill">28 real ETFs · ${m.first.slice(0, 4)} to ${m.last.slice(0, 4)} · updated monthly</span>
@@ -285,9 +285,9 @@ function renderOverview() {
       <div class="card"><span class="step">1</span><h3>Real prices, long history</h3><p>Monthly total returns for 28 ETFs across stocks, bonds, credit,
         real assets and diversifiers. Before each ETF launched, its returns are estimated from public market factors, so the model sees
         the 1990s, the dot-com crash and 2008. ${pct(m.backfilled_share, 0)} of fund-months are estimated; fit quality is shown for every ETF.</p></div>
-      <div class="card"><span class="step">2</span><h3>Careful return estimates</h3><p>Past returns are noisy, so the model starts from what a
-        well-diversified investor must expect (Black-Litterman equilibrium) and only nudges toward each fund's own history.
-        We tested how much to trust history: lightly is best.</p></div>
+      <div class="card"><span class="step">2</span><h3>Careful return estimates</h3><p>Past returns are noisy, so the model uses what a
+        well-diversified investor must expect given each fund's risk (Black-Litterman equilibrium), not recent winners.
+        We tested how much to trust each fund's own history: not at all worked best out of sample.</p></div>
       <div class="card"><span class="step">3</span><h3>A mix for each risk level</h3><p>Eleven risk levels from 0 (capital preservation) to 100.
         Each has guard rails for stocks, bonds and the other sleeves, and position limits, so the mix stays sensible. Inside them the model
         balances return and risk.</p></div>
@@ -298,8 +298,9 @@ function renderOverview() {
   <section class="section"><h2>Does it hold up?</h2><p class="sub">Tested out of sample: every quarter since ${esc(m.first_out_of_sample)}, the model only saw data up to that day, picked a mix and held it. Costs included.</p>
     <div class="card"><div class="scroll-x"><table class="table"><thead><tr><th>Portfolio</th><th>Return a year</th><th>Volatility</th><th>Sharpe</th><th>Biggest fall</th><th>Worst 12 months</th><th>Average in stocks</th></tr></thead>
       <tbody>${track.map(t => `<tr><td>${esc(t.label)}</td><td>${pct(t.cagr)}</td><td>${pct(t.vol)}</td><td>${t.sharpe.toFixed(2)}</td><td>${pct(t.max_drawdown)}</td><td>${pct(t.worst_12m)}</td><td>${pct(t.stocks, 0)}</td></tr>`).join('')}</tbody></table></div>
-      <p class="note">The 60/40 is all-US (VTI and IEF). US stocks beat almost everything else in this period, so a global, diversified mix is not
-      expected to win on return; compare the falls and the Sharpe ratio at a similar share in stocks.</p></div>
+      <p class="note">Honest reading: US stocks beat almost every other asset over this period, so the all-US 60/40 is hard to beat on return.
+      The model spreads money across countries, bonds, credit and real assets; compare it with the global 60/40 and look at the falls,
+      not only the return.</p></div>
     <div class="card"><h3>Were the forecast ranges honest?</h3><p class="sub">Each January the model gave a 90% range for the next 12 months at risk level 50.
       Red years fell outside it. An honest range misses about 1 year in 10.</p>
       <div class="years">${cal.map(c => `<span class="${c.below || c.above ? 'miss' : ''}" title="Range ${pct(c.p5, 0)} to ${pct(c.p95, 0)}, actual ${pct(c.actual, 1)}">${c.year}</span>`).join('')}</div>
@@ -516,8 +517,7 @@ function methodHtml() {
   return `<details class="method" open><summary>How the mix is chosen</summary>
     <ol>
       <li><b>Expected returns (Black-Litterman).</b> Start from the returns a diversified reference investor must expect for holding each ETF
-        (reverse optimization, risk aversion ${md.risk_aversion_delta}, τ = ${md.tau}). Then nudge each ETF toward its own past excess return,
-        trusted in proportion to how much history backs it${md.view_weight < 1 ? `, scaled down to ${md.view_weight} of full weight because the out-of-sample test below found that trusting history more hurt` : ''}.</li>
+        (reverse optimization, risk aversion ${md.risk_aversion_delta}, τ = ${md.tau}).         ${md.view_weight > 0 ? `trusted at ${md.view_weight} of full weight` : 'Black-Litterman can then tilt toward each ETF\'s own past return. We tested this (below): every amount of trust in past returns lowered the out-of-sample Sharpe ratio, so the live model uses the equilibrium returns alone'}.</li>
       <li><b>Guard rails.</b> Each risk level has a reference split between sleeves (level 0: mostly bonds and cash; level 100: mostly stocks).
         The model can move each sleeve up to ${pct(md.band, 0)} away from it. Broad core funds can be up to ${pct(md.core_cap, 0)},
         narrow satellite funds up to ${pct(md.satellite_cap, 0)}.</li>
@@ -688,7 +688,7 @@ function updatePlan() {
     yAxis: {type: 'value', max: 1, ...AXIS, axisLabel: {color: '#6e6e73', formatter: v => Math.round(v * 100) + '%'}},
     series: [
       {name: 'Reach goal', type: 'bar', data: rows.map(r => ({value: r.success, itemStyle: {color: r.level === level ? '#0a4fa3' : '#257de0', opacity: r.fallRisk > FALL_LIMIT_CHANCE ? .45 : 1}})),
-        itemStyle: {borderRadius: [4, 4, 0, 0]}, markLine: {symbol: 'none', silent: true, lineStyle: {color: '#167a53'}, label: {formatter: p.confidence + '% target', color: '#167a53'}, data: [{yAxis: p.confidence / 100}]}},
+        itemStyle: {borderRadius: [4, 4, 0, 0]}, markLine: {symbol: 'none', silent: true, lineStyle: {color: '#167a53'}, label: {formatter: p.confidence + '%', color: '#167a53', position: 'insideEndTop'}, data: [{yAxis: p.confidence / 100}]}},
       {name: `Fall over ${p.maxfall}%`, type: 'bar', data: rows.map(r => r.fallRisk), itemStyle: {color: '#c9c9ce', borderRadius: [4, 4, 0, 0]}},
     ],
   }, 300)?.on('click', e => { plan.pick = String(levels[e.dataIndex]); $('#p-pick').value = plan.pick; updatePlan(); });
@@ -707,7 +707,7 @@ function updatePlan() {
       lineStyle: {width: y === p.years ? 3 : 1.5, color: ['#9ab7dd', '#257de0', '#0a4fa3'][horizons.length === 1 ? 1 : i]},
       itemStyle: {color: ['#9ab7dd', '#257de0', '#0a4fa3'][horizons.length === 1 ? 1 : i]},
       data: xs.map(x => successAt(level, y, p.initial, x, p.goal * Math.pow(1 + p.inflation / 100, y))),
-      markLine: y === p.years ? {symbol: 'none', silent: true, lineStyle: {color: '#167a53'}, label: {formatter: p.confidence + '%', color: '#167a53'}, data: [{yAxis: p.confidence / 100}]} : undefined})),
+      markLine: y === p.years ? {symbol: 'none', silent: true, lineStyle: {color: '#167a53'}, label: {formatter: p.confidence + '%', color: '#167a53', position: 'insideEndTop'}, data: [{yAxis: p.confidence / 100}]} : undefined})),
   }, 300);
 }
 

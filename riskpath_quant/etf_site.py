@@ -26,11 +26,12 @@ import numpy as np
 import pandas as pd
 
 from engine import metrics
-from estimation import black_litterman, moments, window_plan
+from estimation import window_plan
 from etf_universe import SLEEVES, TICKERS
 from institutional import ASSETS, G, GROUPS
 from long_history_study import CRISES, FIRST_TRAIN, walk_forward
-from personal import ASSET_CAPS, SLEEVE_CAPS, personal_allocate, personal_reference
+import etf_model
+from etf_model import BAND, CAPS, CORE_CAP, SATELLITE_CAP, expected_returns, market_reference, sleeve_bounds
 from scenarios import PHASES, draw_phase_months, phase_runs, phase_table
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -42,7 +43,7 @@ WEB = Path(os.environ.get('RISKPATH_SITE_OUT', ROOT / 'web' / 'data'))   # overr
 LEVELS = list(range(0, 101, 10))
 PATHS, YEARS, BLOCK = 500, 30, 6
 COST = 0.0015                     # 15 bp a year of fund and trading costs
-MIN_WEIGHT = 0.01                 # positions below 1% are dropped so the mix is easy to buy
+MIN_WEIGHT = 0.02                 # positions below 2% are dropped so the mix is easy to buy
 SCENARIOS = {                     # key: (label, phase, months drawn from that phase first)
     'bear_market': ('Starts in a stock bear market (1 year)', 'bear_market', 12),
     'recession': ('Starts with a recession (1 year)', 'recession', 12),
@@ -50,6 +51,7 @@ SCENARIOS = {                     # key: (label, phase, months drawn from that p
     'high_inflation': ('Starts with high inflation (3 years)', 'high_inflation', 36),
 }
 BENCHMARK = {'VTI': 0.6, 'IEF': 0.4}
+GLOBAL_BENCHMARK = {'VTI': 0.4, 'VEA': 0.2, 'IEF': 0.4}
 SLEEVE_OF = {a: g for g, names in GROUPS.items() for a in names}
 
 
@@ -58,23 +60,23 @@ def r4(x) -> float:
 
 
 def clean(w: np.ndarray) -> np.ndarray:
-    """Drop positions under 1% and round to 0.1%, keeping the total at 100%."""
+    """Drop positions under MIN_WEIGHT and round to 0.1%, keeping the total at 100%."""
     w = np.where(w < MIN_WEIGHT, 0, w)
     w = np.round(w / w.sum(), 3)
     w[np.argmax(w)] += 1 - w.sum()
     return np.round(w, 3)
 
 
-def allocate(r: pd.DataFrame, level: float) -> np.ndarray:
-    return personal_allocate(r, level, 30, estimation='auto')[0]
+VIEW_WEIGHT = 0.0                # walk-forward test (view_test): any trust in past returns lowered the Sharpe ratio
+VIEW_TEST = (0.0, 0.05, 0.25, 1.0)
+
+
+def allocate(r: pd.DataFrame, level: float, view_weight: float = VIEW_WEIGHT) -> np.ndarray:
+    return etf_model.allocate(r, level, view_weight)
 
 
 def model_moments(r: pd.DataFrame):
-    x = r.to_numpy()
-    s = moments(x, 'auto')[1]
-    n = window_plan(len(x), 'auto')[0][-1]
-    mu = black_litterman(x[-n:], s, personal_reference(), cash=ASSETS.index('BIL'))
-    return mu, s
+    return expected_returns(r, VIEW_WEIGHT)
 
 
 def nav_stats(net: pd.Series, turnover: pd.Series, cash: pd.Series) -> dict:
@@ -169,6 +171,15 @@ def calibration(r: pd.DataFrame, level: int = 50, paths: int = 2000) -> list[dic
     return rows
 
 
+def view_test(r: pd.DataFrame, cash: pd.Series, level: int = 50) -> list[dict]:
+    """Walk-forward at one level with different trust in past returns (0 = equilibrium only)."""
+    rows = []
+    for v in VIEW_TEST:
+        net, turn, _ = walk_forward(r, lambda train, lv: clean(allocate(train, lv, v)), level)
+        rows.append({'view_weight': v, **nav_stats(net, turn, cash)})
+    return rows
+
+
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
@@ -188,6 +199,8 @@ def main() -> None:
     bench_w = np.array([BENCHMARK.get(a, 0.) for a in ASSETS])
     bench_net, bench_turn, _ = walk_forward(r, lambda train, _: bench_w, 0)
     track_dates = [d.strftime('%Y-%m') for d in bench_net.index]
+    glob_w = np.array([GLOBAL_BENCHMARK.get(a, 0.) for a in ASSETS])
+    glob_net, glob_turn, _ = walk_forward(r, lambda train, _: glob_w, 0)
 
     weights, levels = {}, {}
     for level in LEVELS:
@@ -221,7 +234,7 @@ def main() -> None:
         tickers[a] = {
             'name': name, 'holds': holds, 'role': role, 'sleeve': SLEEVE_OF[a],
             'expected_return': r4(mu[ASSETS.index(a)]), 'volatility': r4(vol[ASSETS.index(a)]),
-            'cap': r4(ASSET_CAPS[ASSETS.index(a)]),
+            'cap': r4(CAPS[ASSETS.index(a)]),
             'real_start': str(f['real_start']), 'r2': r4(f['r2']), 'factors': str(f['factors']).split(),
             'backfilled_share': r4(backfilled_share[a]),
             'phases': {k: (None if v is None else {'return': v['return'], 'vol': v['vol']}) for k, v in ticker_phase[a].items()},
@@ -233,8 +246,8 @@ def main() -> None:
                  'as_of': (r.index[-1] + pd.offsets.MonthBegin(1)).date().isoformat(),
                  'backfilled_share': r4(flags.to_numpy().mean()),
                  'first_out_of_sample': track_dates[0]},
-        'sleeves': {g: {'label': SLEEVES[g][0], 'about': SLEEVES[g][1], 'cap': r4(SLEEVE_CAPS[i])}
-                    for i, g in enumerate(GROUPS)},
+        'sleeves': {g: {'label': SLEEVES[g][0], 'about': SLEEVES[g][1]} for g in GROUPS},
+        'sleeve_bounds': {str(lv): {g: [r4(a), r4(b)] for g, a, b in zip(GROUPS, *sleeve_bounds(lv))} for lv in LEVELS},
         'tickers': tickers,
         'order': ASSETS,
         'correlation': [[round(float(v), 2) for v in row] for row in corr],
@@ -243,15 +256,19 @@ def main() -> None:
         'benchmark': {'name': '60/40 (60% VTI, 40% IEF)', 'nav': [round(float(v), 3) for v in (1 + bench_net).cumprod()],
                       'stats': nav_stats(bench_net, bench_turn, cash), 'crises': crisis_replay(bench_net),
                       'phases': phase_table(r, phases, BENCHMARK | {a: 0. for a in ASSETS if a not in BENCHMARK})['mix']},
+        'benchmark_global': {'name': 'Global 60/40 (40% VTI, 20% VEA, 40% IEF)', 'stats': nav_stats(glob_net, glob_turn, cash),
+                             'crises': crisis_replay(glob_net)},
         'phase_labels': PHASES,
         'phase_months': {k: int(len(r)) if k == 'all' else int(ph[k].sum()) for k in PHASES},
         'scenarios': {k: {'label': v[0], 'phase': v[1], 'months': v[2]} for k, v in SCENARIOS.items()},
         'calibration': calibration(r),
         'paths': {'levels': LEVELS, 'years': YEARS, 'paths': PATHS, 'block': BLOCK, 'cost': COST,
                   'fall_unit': 0.005, 'scenario_order': list(SCENARIOS), 'bytes': len(blob)},
-        'method': {'risk_aversion_delta': 2.5, 'tau': 0.05, 'reference': {a: r4(v) for a, v in zip(ASSETS, personal_reference()) if v > 0},
+        'view_test': view_test(r, cash),
+        'method': {'risk_aversion_delta': etf_model.DELTA, 'tau': 0.05, 'view_weight': VIEW_WEIGHT,
+                   'reference': {a: r4(v) for a, v in zip(ASSETS, market_reference())},
                    'windows': window_plan(len(r), 'auto')[0], 'min_weight': MIN_WEIGHT, 'cost': COST,
-                   'sleeve_caps': {g: r4(v) for g, v in zip(GROUPS, SLEEVE_CAPS)}, 'asset_cap': 0.25},
+                   'band': BAND, 'core_cap': CORE_CAP, 'satellite_cap': SATELLITE_CAP},
     }
     (WEB / 'site.json').write_text(json.dumps(site, separators=(',', ':')) + '\n')
     cal = site['calibration']

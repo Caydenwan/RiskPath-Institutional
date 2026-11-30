@@ -72,16 +72,6 @@ svg.chart { width: 100%; height: auto; display: block; }
 .chart-key { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--muted); margin-top: 6px; }
 .chart-key i { display: inline-block; width: 16px; height: 3px; border-radius: 3px; margin-right: 6px; vertical-align: 3px; }
 
-/* Heatmaps */
-table.heat { border-collapse: separate; border-spacing: 4px; width: 100%; font-size: 13px; }
-table.heat th { font-weight: 500; color: var(--muted); font-size: 12px; text-align: center; padding: 4px; }
-table.heat th small { display: block; font-size: 10.5px; color: #a1a1a6; }
-table.heat tr > th:first-child { text-align: left; color: var(--ink); white-space: nowrap; }
-table.heat tr.mixrow > th:first-child { font-weight: 700; }
-.hcell { text-align: center; padding: 10px 6px; border-radius: 8px; font-variant-numeric: tabular-nums; font-weight: 600; min-width: 64px; }
-[data-try] { cursor: pointer; }
-[data-try]:hover { outline: 2px solid var(--blue); }
-[data-here] { outline: 2px solid var(--ink); }
 .segs { display: inline-flex; gap: 4px; background: #e9e9ed; padding: 4px; border-radius: 11px; margin-bottom: 10px; flex-wrap: wrap; }
 .seg { border: 0; background: transparent; padding: 7px 12px; border-radius: 8px; font-size: 13px; font-weight: 600; color: var(--muted); cursor: pointer; }
 .seg.on { background: #fff; color: var(--blue); box-shadow: 0 1px 4px #00000012; }
@@ -116,7 +106,7 @@ table.heat tr.mixrow > th:first-child { font-weight: 700; }
 .way .btn { margin-top: auto; align-self: flex-start; padding: 8px 14px; font-size: 13px; }
 
 /* Model controls */
-.controls { position: sticky; top: 74px; z-index: 5; display: grid; grid-template-columns: 2fr 1fr; gap: 22px; align-items: end; }
+.controls { position: sticky; top: 70px; z-index: 5; display: grid; grid-template-columns: 2fr 1fr; gap: 28px; align-items: end; box-shadow: 0 6px 20px #0000000d; }
 .controls label { font-size: 12.5px; color: var(--muted); display: block; }
 .controls input[type=range] { width: 100%; accent-color: var(--blue); margin-top: 10px; }
 .controls select { width: 100%; margin-top: 6px; border: 1px solid #d2d2d7; border-radius: 10px; padding: 10px; background: #fafafa; font-size: 15px; }
@@ -174,4 +164,39 @@ details.method p, details.method li { font-size: 13.5px; line-height: 1.6; color
   .controls { position: static; }
   .actions { position: sticky; bottom: 0; background: #fff; padding: 12px 0 6px; margin-top: 8px; }
   .actions .btn.primary { flex: 1; }
+}
+
+/* Charts and holdings (ETF model) */
+.chart { width: 100%; min-height: 220px; }
+.buy > div { min-width: 0; }
+.buy { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 20px; align-items: start; }
+.row-head { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
+.mt { margin-top: 22px; }
+.center { text-align: center; }
+.tiny { font-size: 11.5px; color: var(--muted); line-height: 1.4; margin-top: 2px; }
+.ticks { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--muted); }
+.money-in { width: 100%; margin-top: 6px; border: 1px solid #d2d2d7; border-radius: 10px; padding: 10px; background: #fafafa; font-size: 18px; font-weight: 600; }
+.table.holdings td { vertical-align: top; }
+.table.holdings td.left { min-width: 220px; }
+.hrow { cursor: pointer; }
+.hrow:hover td { background: #f7f9fc; }
+.hrow.open td { background: #f2f6fc; border-bottom-color: transparent; }
+.detail td { background: #f2f6fc; text-align: left !important; white-space: normal !important; }
+.tdetail { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; font-size: 13px; }
+.tdetail p { margin: 0 0 8px; font-size: 13px; line-height: 1.5; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { background: #fff; border: 1px solid var(--line); border-radius: 100px; padding: 3px 9px; font-size: 11.5px; color: var(--text); }
+.bar { height: 4px; background: #f1f1f5; border-radius: 3px; margin-top: 5px; min-width: 50px; }
+.bar i { display: block; height: 100%; border-radius: 3px; }
+tr.base td { font-weight: 600; background: #fafafc; }
+.steps { font-size: 14px; line-height: 1.6; color: var(--text); padding-left: 20px; margin: 18px 0 0; }
+.steps li { margin-bottom: 6px; }
+.loading { color: var(--muted); padding: 30px 0; text-align: center; }
+@media (max-width: 860px) {
+  .buy, .tdetail { grid-template-columns: minmax(0, 1fr); }
+  .table.holdings td.left { min-width: 150px; }
+  .controls { grid-template-columns: 1fr; gap: 12px; position: static; }
+  .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .grid2, .grid3, .ways, .adv-grid { grid-template-columns: 1fr; }
+  .years { grid-template-columns: repeat(8, minmax(0, 1fr)); }
 }
