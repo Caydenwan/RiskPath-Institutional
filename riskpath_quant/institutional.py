@@ -5,7 +5,7 @@ import numpy as np
 import pandas as pd
 from scipy.optimize import minimize, linprog
 from engine import validate, metrics
-from estimation import moments, window_plan
+from estimation import moments, window_plan, black_litterman
 
 GROUPS = {
     'cash': ['BIL'],
@@ -59,8 +59,9 @@ def allocate(r,mandate,method,liability=None,estimation=None):
             x=x[-window_plan(len(x),estimation)[0][-1]:]; m=len(x)
     else:
         s=covariance(x); avg=x.mean(axis=0)*12
-    # shrink trailing means 75% toward their within-sleeve means; no future returns.
-    mu=.25*avg+.75*(G.T @ ((G@avg)/G.sum(axis=1)))
+    # Black-Litterman: policy reference portfolio as prior, trailing excess means as views.
+    sample=r.to_numpy() if estimation is None else r.to_numpy()[-window_plan(len(r),estimation)[0][-1]:]
+    mu=black_litterman(sample,s,ref,cash=0)
     a=np.r_[G,-G]; b=np.r_[p['hi'],-np.array(p['lo'])]
     if method=='cvar':
         c=np.r_[np.zeros(n),1,np.full(m,1/(.05*m))]
