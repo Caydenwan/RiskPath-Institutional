@@ -1,13 +1,13 @@
-// RiskPath front end: Overview, Plan and Model for a portfolio of 28 real ETFs.
-// Everything comes from two precomputed files built by riskpath_quant/etf_site.py:
-//   data/site.json  weights per risk level, track record, phases, ETF facts
+// RiskPath front end: Overview, Plan and Model. Model v3: a risk budget per level, spent on US stocks
+// (VTI) and 10-year Treasuries (IEF), with T-bills (BIL) when a trend breaks or markets get rough.
+// Everything comes from two precomputed files built by riskpath_quant/asset_site.py:
+//   data/site.json  this month's mix per risk level, walk-forward record since 1965, research results
 //   data/paths.bin  500 simulated futures per risk level (growth of $1 today and of $1 a month)
 // Plan results for any input are computed here in JavaScript, instantly. No raw prices ship.
 'use strict';
 
 const REPO = 'https://github.com/Caydenwan/RiskPath-Institutional';
-const SLEEVE_COLORS = {cash: '#8e8e93', equity: '#257de0', rates: '#00b894', credit: '#f47230', real: '#f2a600',
-  diversifiers: '#6a4ce2', listed_private: '#ee7fac'};
+const SLEEVE_COLORS = {equity: '#257de0', rates: '#00b894', cash: '#a1a1a6'};
 const BENCH_COLOR = '#9a9aa0';
 const MODEL_COLOR = '#257de0';
 const LEVEL_NAMES = {0: 'Most cautious', 10: 'Very cautious', 20: 'Very cautious', 30: 'Cautious', 40: 'Cautious',
@@ -31,17 +31,14 @@ function shade(hex, i, n) {           // lighter steps of a sleeve color for its
 
 // ---------------------------------------------------------------- data
 let SITE = null, PATHS = null, pathsPromise = null;
-const state = {level: 50, amount: 100000, horizon: 10, bench: 'global', log: false};
+const state = {level: 60, amount: 100000, horizon: 10, bench: 'level', log: true};
 
 async function loadSite() {
   const res = await fetch('./data/site.json', {cache: 'no-cache'});
   if (!res.ok) throw Error('Could not load data/site.json');
   SITE = await res.json();
   SITE.colors = {};
-  for (const g of Object.keys(SITE.sleeves)) {
-    const names = SITE.order.filter(t => SITE.tickers[t].sleeve === g);
-    names.forEach((t, i) => SITE.colors[t] = shade(SLEEVE_COLORS[g], i, names.length));
-  }
+  for (const t of SITE.order) SITE.colors[t] = SLEEVE_COLORS[SITE.tickers[t].sleeve];
 }
 function loadPaths() {
   if (!pathsPromise) pathsPromise = fetch('./data/paths.bin').then(r => {
@@ -153,8 +150,8 @@ function setNav(view) {
 }
 function footer() {
   const m = SITE.meta;
-  $('#foot').innerHTML = `Monthly data ${m.first} to ${m.last}. ETF prices are real from each fund's launch; earlier months are estimated
-    from public factors (Ken French Data Library, FRED). For education and research, not investment advice.
+  $('#foot').innerHTML = `Monthly index data ${m.data_first} to ${m.last} from the Ken French Data Library and FRED (daily Treasury yields).
+    Nothing is backfilled or simulated in the track record. For education and research, not investment advice.
     <a href="${REPO}" target="_blank" rel="noopener">Source code and method</a>.`;
 }
 function route() {
@@ -179,23 +176,21 @@ window.addEventListener('popstate', route);
 
 // ---------------------------------------------------------------- shared pieces
 const SLEEVE_ORDER = () => Object.keys(SITE.sleeves);
-const bench = () => state.bench === 'global' && SITE.benchmark_global?.nav ? SITE.benchmark_global : SITE.benchmark;
-const benchShort = () => state.bench === 'global' && SITE.benchmark_global?.nav ? 'Global 60/40' : 'US 60/40';
-function holdingsOf(level) {
-  const L = SITE.levels[String(level)];
-  return SITE.order.filter(t => L.weights[t] > 0).map(t => ({t, w: L.weights[t], risk: L.risk_share[t] ?? 0, ...SITE.tickers[t]}));
+const LV = level => SITE.levels[String(level)];
+const bench = (level = state.level) => state.bench === 'classic' ? SITE.benchmark : LV(level).bench;
+const benchShort = (level = state.level) => state.bench === 'classic' ? '60/40' : `${level}/${100 - level} static`;
+function holdingsOf(level, all = false) {
+  const L = LV(level);
+  return SITE.order.filter(t => all || (L.weights[t] || 0) > 0)
+    .map(t => ({t, w: L.weights[t] || 0, policy: L.policy[t] || 0, risk: L.risk_share[t] ?? 0, ...SITE.tickers[t]}));
 }
 function sleeveSummary(level) {
-  const hs = holdingsOf(level), b = SITE.sleeve_bounds?.[String(level)] || {};
-  return SLEEVE_ORDER().map(g => {
-    const rows = hs.filter(h => h.sleeve === g);
-    return {g, label: SITE.sleeves[g].label, w: rows.reduce((s, h) => s + h.w, 0), risk: rows.reduce((s, h) => s + h.risk, 0),
-      er: rows.reduce((s, h) => s + h.w * h.expected_return, 0), rows: rows.sort((a, c) => c.w - a.w), band: b[g] || [0, 1]};
-  });
+  return holdingsOf(level, true).map(h => ({g: h.sleeve, label: SITE.sleeves[h.sleeve].label, w: h.w, policy: h.policy, risk: h.risk, t: h.t}));
 }
-function fitQuality(r2, t) {
-  if (t === 'BIL') return ['Strong', 'good'];
-  return r2 >= .8 ? ['Strong', 'good'] : r2 >= .5 ? ['Moderate', 'warn'] : ['Weak', 'bad'];
+function trendBadge(level, t) {
+  const on = LV(level).signal.trend_on[t];
+  if (on === undefined) return `<span class="badge">Cash</span>`;
+  return on ? `<span class="badge good">Uptrend · held</span>` : `<span class="badge bad">Downtrend · paused</span>`;
 }
 // Probability vs a target: blue at or above, red below, softer as it gets closer.
 const vsTarget = (s, conf) => divColor(s >= conf ? .25 + .6 * (s - conf) / Math.max(1 - conf, .05) : -.75 * Math.min(1, (conf - s) / conf));
@@ -205,36 +200,30 @@ function divColor(t) {
   const c = g.map((v, i) => Math.round(v + (hi[i] - v) * a));
   return `background:rgb(${c.join(',')});color:${a > .55 ? '#fff' : '#1d1d1f'}`;
 }
-function dataBadge(h) {
-  if (!h.backfilled_share) return `<span class="badge good">Real data</span>`;
-  const [q, cls] = fitQuality(h.r2, h.t);
-  return `<span class="badge ${cls}" title="Real prices since ${esc(h.real_start)}; earlier months estimated, R² ${h.r2.toFixed(2)}">Since ${esc(h.real_start.slice(0, 4))} · ${q} fit</span>`;
-}
-// Factsheet-style holdings table: grouped by asset class with subtotals.
+const dataBadge = () => `<span class="badge good">Real index data since ${esc(SITE.meta.data_first.slice(0, 4))}</span>`;
+// Factsheet-style holdings table.
 function holdingsTable(level, amount, monthly = null) {
-  const sl = sleeveSummary(level).filter(s => s.rows.length), buy = monthly !== null;
-  const cols = buy ? 6 : 8;
+  const buy = monthly !== null, hs = holdingsOf(level, !buy), cols = buy ? 6 : 8;
   return `<div class="scroll-x"><table class="table fact">
-    <thead><tr><th>Ticker</th><th class="left">Fund</th><th>Weight</th><th>${buy ? 'Buy now' : 'Amount'}</th>${buy ? '<th>Each month</th>' : '<th>Risk share</th><th>Exp. return</th><th>Volatility</th>'}<th class="left">Data</th></tr></thead>
-    <tbody>${sl.map(s => `<tr class="group"><td colspan="2"><i class="swatch" style="background:${SLEEVE_COLORS[s.g]}"></i>${esc(s.label)}</td>
-        <td>${pct(s.w)}</td><td>${usd(s.w * amount)}</td>${buy ? `<td>${usd(s.w * monthly)}</td>` : `<td>${pct(s.risk)}</td><td></td><td></td>`}<td></td></tr>` +
-      s.rows.map(h => `<tr class="hrow" data-ticker="${h.t}" tabindex="0"><td><b>${h.t}</b></td>
+    <thead><tr><th>Ticker</th><th class="left">Fund</th><th>This month</th><th>${buy ? 'Buy now' : 'Amount'}</th>${buy ? '<th>Each month</th>' : '<th>Policy</th><th>Risk share</th><th class="left">Signal</th>'}<th class="left">Data</th></tr></thead>
+    <tbody>${hs.map(h => `<tr class="hrow" data-ticker="${h.t}" tabindex="0"><td><i class="swatch" style="background:${SITE.colors[h.t]}"></i><b>${h.t}</b></td>
         <td class="left"><div>${esc(h.name)}</div><div class="tiny">${esc(h.role)}</div></td>
-        <td>${pct(h.w)}</td><td>${usd(h.w * amount)}</td>${buy ? `<td>${usd(h.w * monthly)}</td>` : `<td>${pct(h.risk)}</td><td>${pct(h.expected_return)}</td><td>${pct(h.volatility)}</td>`}
-        <td class="left">${dataBadge(h)}</td></tr>
-        <tr class="detail" data-for="${h.t}" hidden><td colspan="${cols}">${tickerDetail(h.t)}</td></tr>`).join('')).join('')}
-      <tr class="total"><td colspan="2">Total</td><td>100%</td><td>${usd(amount)}</td>${buy ? `<td>${usd(monthly)}</td>` : '<td>100%</td><td></td><td></td>'}<td></td></tr>
+        <td><b>${pct(h.w)}</b></td><td>${usd(h.w * amount)}</td>${buy ? `<td>${usd(h.w * monthly)}</td>` : `<td>${pct(h.policy, 0)}</td><td>${pct(h.risk)}</td><td class="left">${trendBadge(level, h.t)}</td>`}
+        <td class="left">${dataBadge()}</td></tr>
+        <tr class="detail" data-for="${h.t}" hidden><td colspan="${cols}">${tickerDetail(h.t)}</td></tr>`).join('')}
+      <tr class="total"><td colspan="2">Total</td><td>100%</td><td>${usd(amount)}</td>${buy ? `<td>${usd(monthly)}</td>` : '<td>100%</td><td>100%</td><td></td>'}<td></td></tr>
     </tbody></table></div>
-    <p class="note">Click a row for what the fund holds and how it behaved in each economic regime. Positions under 2% are dropped.</p>`;
+    <p class="note">Click a row for what the fund holds and how its asset class did in each economic regime. Policy is the level's
+    static stock/bond split; "This month" is what the model holds after its trend and risk checks.</p>`;
 }
 function tickerDetail(t) {
   const x = SITE.tickers[t];
   const ph = Object.entries(SITE.phase_labels).filter(([k]) => k !== 'all' && x.phases[k])
     .map(([k, label]) => `<span class="chip">${esc(label)} <b class="${x.phases[k].return >= 0 ? 'pos' : 'neg'}">${signed(x.phases[k].return, 0)}</b></span>`).join('');
   return `<div class="tdetail"><div><p><b>Holds:</b> ${esc(x.holds)}</p><p><b>Role:</b> ${esc(x.role)}</p>
-    <p class="tiny">Position limit ${pct(x.cap, 0)}.</p></div>
-    <div><p><b>Data:</b> real monthly prices since ${esc(x.real_start)}${x.backfilled_share > 0 ? `; earlier months estimated from ${x.factors.map(esc).join(', ')} (R² ${x.r2.toFixed(2)})` : ''}.</p>
-    <p class="tiny">Average yearly return by regime, 1990 to now</p><div class="chips">${ph}</div></div></div>`;
+    <p class="tiny">Asset class since ${SITE.meta.first.slice(0, 4)}: ${pct(x.history_return)} a year, volatility ${pct(x.volatility)}.</p></div>
+    <div><p><b>History used:</b> ${esc(x.source)}.</p>
+    <p class="tiny">Average yearly return of the asset class by regime, ${SITE.meta.first.slice(0, 4)} to now</p><div class="chips">${ph}</div></div></div>`;
 }
 function bindHoldingRows(root) {
   root.querySelectorAll('.hrow').forEach(r => {
@@ -275,53 +264,62 @@ function bindSegs(id, fn) {
 }
 
 // ---------------------------------------------------------------- Overview
+function periodRow(name, level) {
+  const t = SITE.research.periods[name].table.find(r => r.level === level);
+  return t;
+}
 function renderOverview() {
-  document.title = 'RiskPath: a 28-ETF portfolio sized for your goal';
-  const m = SITE.meta, lv = SITE.levels, b = SITE.benchmark;
-  const track = [30, 50, 70].map(l => ({label: `Risk level ${l}`, ...lv[l].track.stats, stocks: lv[l].track.avg_stocks}))
-    .concat([{label: b.name, ...b.stats, stocks: .6}, {label: SITE.benchmark_global.name, ...SITE.benchmark_global.stats, stocks: .6}]);
+  document.title = 'RiskPath: stocks, Treasuries and a risk budget sized for your goal';
+  const m = SITE.meta, R = SITE.research;
+  const rows = [40, 60, 80].map(l => ({l, h: periodRow('holdout', l), f: periodRow('full', l)}));
   const cal = SITE.calibration, misses = cal.filter(c => c.below || c.above);
+  const pv = R.periods.holdout.p_value;
   $('#app').innerHTML = `
-  <section class="hero"><span class="pill">28 real ETFs · ${m.first.slice(0, 4)} to ${m.last.slice(0, 4)} · updated monthly</span>
-    <h1>A diversified ETF portfolio,<br>sized for your goal.</h1>
-    <p>Tell RiskPath what you have, what you can save and what you want. It picks a mix of up to 28 ETFs,
-    shows exactly how many dollars go into each one, and shows how that mix behaved in past crises, recessions and inflation.</p>
+  <section class="hero"><span class="pill">Real index data since ${m.data_first.slice(0, 4)} · nothing backfilled · updated monthly</span>
+    <h1>The risk budget of a stock/bond mix.<br>A fraction of the falls.</h1>
+    <p>RiskPath gives each risk level a risk budget: the long-run volatility of a plain stock/Treasury mix. Each month it spends that
+    budget on US stocks (VTI) and 10-year Treasuries (IEF), steps into T-bills (BIL) when an asset's trend breaks, and holds less when
+    markets turn rough. Rules were fixed on 1965-1999 and tested untouched on 2000 to today.</p>
     <div class="cta"><a class="btn primary" data-nav href="./?view=plan">Plan my goal</a><a class="btn secondary" data-nav href="./?view=model">See the model</a></div></section>
+
+  <section class="section"><h2>The holdout test: 2000 to ${esc(m.last)}</h2>
+    <p class="sub">Nothing about the model was chosen with these years. Each row compares a risk level with its own static stock/Treasury mix, costs included.</p>
+    <div class="card"><div class="scroll-x"><table class="table"><thead><tr><th>Risk level</th><th>Return a year</th><th>Benchmark</th><th>Volatility</th><th>Benchmark</th><th>Sharpe</th><th>Benchmark</th><th>Biggest fall</th><th>Benchmark</th></tr></thead>
+      <tbody>${rows.map(({l, h}) => `<tr><td><b>${l}</b> <span class="tiny">vs ${l}/${100 - l}</span></td><td>${pct(h.m_cagr)}</td><td class="muted">${pct(h.b_cagr)}</td>
+        <td>${pct(h.m_vol)}</td><td class="muted">${pct(h.b_vol)}</td><td><b class="pos">${h.m_sharpe.toFixed(2)}</b></td><td class="muted">${h.b_sharpe.toFixed(2)}</td>
+        <td><b class="pos">${pct(h.m_max_drawdown)}</b></td><td class="muted">${pct(h.b_max_drawdown)}</td></tr>`).join('')}</tbody></table></div>
+      <p class="note">Honest reading: about the same return with less risk, so a higher Sharpe ratio and much smaller falls. The Sharpe gain is
+      not statistically significant on its own (bootstrap p = ${[40, 60, 80].map(l => pv[l].toFixed(2)).join(', ')}); the drawdown gap is the robust part.
+      2015 to 2024 was the model's weak decade: quick rebounds after short sell-offs cost it return. Details and every variant tried are on the Model page.</p></div>
+  </section>
 
   <div class="grid3 section">
     <a class="card tool" data-nav href="./?view=plan"><span class="tag">1 · Plan</span><h3>Will I get there?</h3>
       <p>Your chance of reaching the goal at every risk level, the level we suggest, and what to change if the odds are low.</p><em>Open Plan →</em></a>
-    <a class="card tool" data-nav href="./?view=model"><span class="tag">2 · Model</span><h3>What exactly do I buy?</h3>
-      <p>Every ETF, its weight, the dollars for your amount, what it holds and why it is there. Interactive charts.</p><em>Open Model →</em></a>
+    <a class="card tool" data-nav href="./?view=model"><span class="tag">2 · Model</span><h3>What do I hold this month?</h3>
+      <p>Each fund, its weight, the dollars for your amount, why it is held or paused, and the full research record.</p><em>Open Model →</em></a>
     <a class="card tool" href="./holdings.html"><span class="tag">3 · Holdings</span><h3>Am I still on track?</h3>
       <p>Enter what you own and see how far it has drifted from your saved target. Stays in your browser.</p><em>Open Holdings →</em></a>
   </div>
 
-  <section class="section"><h2>How the model works</h2><p class="sub">Four steps, all rebuilt every month from public data.</p>
+  <section class="section"><h2>How the model works</h2><p class="sub">Four rules, each fixed in advance, recomputed every month from public data.</p>
     <div class="grid2">
-      <div class="card"><span class="step">1</span><h3>Real prices, long history</h3><p>Monthly total returns for 28 ETFs across stocks, bonds, credit,
-        real assets and diversifiers. Before each ETF launched, its returns are estimated from public market factors, so the model sees
-        the 1990s, the dot-com crash and 2008. ${pct(m.backfilled_share, 0)} of fund-months are estimated; fit quality is shown for every ETF.</p></div>
-      <div class="card"><span class="step">2</span><h3>Careful return estimates</h3><p>Past returns are noisy, so the model uses what a
-        well-diversified investor must expect given each fund's risk (Black-Litterman equilibrium), not recent winners.
-        We tested how much to trust each fund's own history: not at all worked best out of sample.</p></div>
-      <div class="card"><span class="step">3</span><h3>A mix for each risk level</h3><p>Eleven risk levels from 0 (most cautious) to 100 (most growth).
-        Each has guard rails for stocks, bonds and the other sleeves, and position limits, so the mix stays sensible. Inside them the model
-        balances return and risk.</p></div>
-      <div class="card"><span class="step">4</span><h3>500 possible futures</h3><p>Each future strings together 6-month stretches of real history,
-        crises included. Your plan's odds, ranges and scenario tests (recession, high inflation, rising rates, bear market) come from these.</p></div>
+      <div class="card"><span class="step">1</span><h3>Real history, ${m.data_first.slice(0, 4)} on</h3><p>US stocks from the Ken French Data Library (CRSP),
+        Treasuries rebuilt from FRED daily yields, T-bills. Five decades include the 1970s inflation, the 1987 crash, 2000-02, 2008, 2020 and 2022.
+        No fund needs an estimated history.</p></div>
+      <div class="card"><span class="step">2</span><h3>A risk budget per level</h3><p>Level L's budget is the long-run volatility of an L% stocks,
+        (100 - L)% Treasuries mix. The model is held to the same risk, so beating that mix means something.</p></div>
+      <div class="card"><span class="step">3</span><h3>Trend: stay out of falling markets</h3><p>An asset is held only while its last 12 months beat
+        T-bills (time-series momentum). Stocks in 2008 and Treasuries in 2022 were exited early in each fall.</p></div>
+      <div class="card"><span class="step">4</span><h3>Risk: hold less when it's rough</h3><p>Volatility and the stock-bond correlation come from daily
+        returns of the last one to three months. When forecast risk exceeds the budget, part of the mix moves to T-bills. No borrowing, no shorting.</p></div>
     </div></section>
 
-  <section class="section"><h2>Does it hold up?</h2><p class="sub">Tested out of sample: every quarter since ${esc(m.first_out_of_sample)}, the model only saw data up to that day, picked a mix and held it. Costs included.</p>
-    <div class="card"><div class="scroll-x"><table class="table"><thead><tr><th>Portfolio</th><th>Return a year</th><th>Volatility</th><th>Sharpe</th><th>Biggest fall</th><th>Worst 12 months</th><th>Average in stocks</th></tr></thead>
-      <tbody>${track.map(t => `<tr><td>${esc(t.label)}</td><td>${pct(t.cagr)}</td><td>${pct(t.vol)}</td><td>${t.sharpe.toFixed(2)}</td><td>${pct(t.max_drawdown)}</td><td>${pct(t.worst_12m)}</td><td>${pct(t.stocks, 0)}</td></tr>`).join('')}</tbody></table></div>
-      <p class="note">Honest reading: US stocks beat almost every other asset over this period, so the all-US 60/40 is hard to beat on return.
-      The model spreads money across countries, bonds, credit and real assets; compare it with the global 60/40 and look at the falls,
-      not only the return.</p></div>
-    <div class="card"><h3>Were the forecast ranges honest?</h3><p class="sub">Each January the model gave a 90% range for the next 12 months at risk level 50.
+  <section class="section"><h2>Were the forecast ranges honest?</h2>
+    <div class="card"><p class="sub">Each January since ${cal[0].year}, a 90% range for the next 12 months at risk level 50, from the record up to then.
       Red years fell outside it. An honest range misses about 1 year in 10.</p>
       <div class="years">${cal.map(c => `<span class="${c.below || c.above ? 'miss' : ''}" title="Range ${pct(c.p5, 0)} to ${pct(c.p95, 0)}, actual ${pct(c.actual, 1)}">${c.year}</span>`).join('')}</div>
-      <p class="note">${misses.length} of ${cal.length} years outside the range (${misses.map(c => c.year).join(', ') || 'none'}). Details on the Model page.</p></div>
+      <p class="note">${misses.length} of ${cal.length} years outside the range (${misses.map(c => c.year).join(', ') || 'none'}).</p></div>
   </section>`;
 }
 
@@ -330,17 +328,18 @@ function renderModel() {
   document.title = 'RiskPath Model: allocation, risk and track record';
   const m = SITE.meta;
   $('#app').innerHTML = `
-  <section class="hero compact"><span class="pill">Model portfolio · data to ${esc(m.last)}</span><h1>Model portfolio</h1>
-    <p>Strategic allocation, holdings, risk and out-of-sample record for each risk level. Hover any chart for exact values.</p></section>
+  <section class="hero compact"><span class="pill">Model portfolio · data to ${esc(m.last)} · positions for ${esc(m.as_of.slice(0, 7))}</span><h1>Model portfolio</h1>
+    <p>This month's holdings, the signals behind them, and the walk-forward record since ${m.first.slice(0, 4)} for each risk level. Hover any chart for exact values.</p></section>
   <div class="card controls">
     <div>${levelSlider('lvl', state.level)}</div>
     <div><label for="amt">Portfolio value</label><input id="amt" class="money-in" type="number" min="100" step="1000" value="${state.amount}"></div>
-    <div><label>Benchmark</label>${segs('bm', [['us', 'US 60/40'], ['global', 'Global 60/40']], state.bench)}</div>
+    <div><label>Benchmark</label>${segs('bm', [['level', 'Same-level static mix'], ['classic', 'Classic 60/40']], state.bench)}</div>
   </div>
   <div class="kpis six" id="kpis"></div>
 
-  <div class="card"><div class="row-head"><div><h2>Strategic allocation</h2><p class="sub">Weight in each asset class against its policy range for this risk level, and each class's share of portfolio risk.</p></div></div>
-    <div class="alloc"><div id="alloc"></div><div><h3>Allocation across risk levels</h3><p class="sub">Click to change level.</p><div id="glide" class="chart"></div></div></div></div>
+  <div class="card"><div class="row-head"><div><h2>This month's allocation</h2><p class="sub" id="alloc-sub"></p></div></div>
+    <div id="alloc"></div>
+    <h3 class="mt">How the model moved</h3><p class="sub">Weights held each month since ${m.first.slice(0, 4)} at this risk level. Drag the slider to zoom.</p><div id="glide" class="chart"></div></div>
 
   <div class="card"><h2>Holdings</h2><p class="sub" id="hold-sub"></p><div id="hold"></div></div>
 
@@ -350,20 +349,20 @@ function renderModel() {
 
   <div class="card"><h2>Historical stress tests</h2><p class="sub" id="stress-sub"></p><div id="stress"></div></div>
 
-  <div class="card"><h2>Economic regimes</h2><p class="sub">Annualized return of today's mix in the months of each regime since 1990 (a month can be in several). Best and worst holdings by their own return in that regime.</p><div id="regimes"></div></div>
+  <div class="card"><h2>Economic regimes</h2><p class="sub">Annualized return of the walk-forward model in the months of each regime since ${m.first.slice(0, 4)} (a month can be in several), against the benchmark.</p><div id="regimes"></div></div>
 
   <div class="card"><div class="row-head"><div><h2>Forward-looking range</h2><p class="sub" id="fan-sub"></p></div>${segs('hz', [1, 3, 5, 10, 20, 30].map(y => [y, y + 'Y']), state.horizon)}</div>
     <div id="fan" class="chart"><p class="loading">Loading simulations…</p></div>
     <h3 class="mt">Forward stress scenarios</h3><p class="sub">Each future opens with real months from one regime, then history as usual.</p><div id="scen"></div></div>
 
-  <div class="card"><h2>Method and data</h2>${methodHtml()}</div>`;
+  <div class="card"><h2>Research record</h2><p class="sub">How the rules were chosen, the holdout test, and what could break them.</p>${methodHtml()}</div>`;
 
   $('#lvl').addEventListener('input', e => { state.level = Number(e.target.value); updateModel(); });
   $('#amt').addEventListener('input', e => { state.amount = num(e.target.value, 0, 1e10, 10000); updateModel(); });
   bindSegs('bm', v => { state.bench = v; updateModel(); });
   bindSegs('scale', v => { state.log = v === '1'; drawPerformance(); });
   bindSegs('hz', v => { state.horizon = Number(v); drawForecast(); });
-  drawCalibration(); drawFits();
+  drawCalibration(); drawResearch();
   updateModel();
   loadPaths().then(() => { drawKpis(); drawForecast(); }).catch(err => { $('#fan').innerHTML = `<p class="status error">${esc(err.message)}</p>`; });
 }
@@ -375,7 +374,7 @@ function updateModel() {
   $('#lvl-v').textContent = state.level; $('#lvl-n').textContent = LEVEL_NAMES[state.level];
   drawKpis(); drawAllocation(); drawGlide();
   const n = holdingsOf(state.level).length;
-  $('#hold-sub').textContent = `${n} ETFs for ${usd(state.amount)} at risk level ${state.level}.`;
+  $('#hold-sub').textContent = `${n} fund${n === 1 ? '' : 's'} held for ${usd(state.amount)} at risk level ${state.level} this month.`;
   $('#hold').innerHTML = holdingsTable(state.level, state.amount);
   bindHoldingRows($('#hold'));
   drawPerformance(); drawCalendar(); drawStress(); drawRegimes();
@@ -383,60 +382,61 @@ function updateModel() {
 }
 
 function drawKpis() {
-  const L = SITE.levels[String(state.level)], st = L.track.stats, cash = SITE.tickers.BIL.expected_return;
+  const L = LV(state.level), st = L.track.stats, bs = bench().stats;
   let varTxt = '…', varSub = 'loading simulations';
   if (PATHS) {
     const a = simulate(state.level, 1, 1, 0).w, q = quantile(a, .05) - 1;
     varTxt = pct(q); varSub = `${usd(q * state.amount)} on ${short$(state.amount)}`;
   }
   $('#kpis').innerHTML = [
-    ['Expected return', pct(L.expected_return), 'annual, nominal'],
-    ['Expected volatility', pct(L.volatility), 'annualized'],
-    ['Sharpe (ex ante)', ((L.expected_return - cash) / L.volatility).toFixed(2), `cash at ${pct(cash)}`],
+    ['Return a year', pct(st.cagr), `benchmark ${pct(bs.cagr)} · since ${SITE.meta.first.slice(0, 4)}`],
+    ['Volatility', pct(st.vol), `benchmark ${pct(bs.vol)}`],
+    ['Sharpe ratio', st.sharpe.toFixed(2), `benchmark ${bs.sharpe.toFixed(2)}`],
+    ['Biggest fall', pct(st.max_drawdown), `benchmark ${pct(bs.max_drawdown)}`],
     ['1-year VaR 95%', varTxt, varSub],
-    ['Max drawdown', pct(st.max_drawdown), 'walk-forward since ' + SITE.meta.first_out_of_sample.slice(0, 4)],
-    ['Equity', pct(L.sleeves.equity, 0), `${holdingsOf(state.level).length} ETFs`],
+    ['Stocks this month', pct(L.sleeves.equity, 0), `policy ${pct(L.policy.VTI, 0)} · T-bills ${pct(L.sleeves.cash, 0)}`],
   ].map(([a, b, c]) => `<div class="kpi"><span>${a}</span><strong>${b}</strong><small>${c}</small></div>`).join('');
 }
 
 function drawAllocation() {
-  const sl = sleeveSummary(state.level).filter(s => s.w > 0 || s.band[1] > 0);
-  const max = Math.max(...sl.map(s => Math.max(s.band[1], s.w, s.risk))) || 1, x = v => Math.min(100, 100 * v / max);
-  $('#alloc').innerHTML = `<div class="scroll-x"><table class="table alloc-t"><thead><tr><th>Asset class</th><th>Weight</th><th class="left bullet-h">Weight vs policy range <span class="leg"><i class="lg-band"></i>range <i class="lg-w"></i>weight <i class="lg-r"></i>risk</span></th><th>Risk share</th></tr></thead>
-    <tbody>${sl.map(s => `<tr><td><i class="swatch" style="background:${SLEEVE_COLORS[s.g]}"></i>${esc(s.label)}</td><td><b>${pct(s.w)}</b></td>
-      <td class="left"><div class="bullet" title="Policy range ${pct(s.band[0], 0)} to ${pct(s.band[1], 0)}">
-        <span class="band" style="left:${x(s.band[0])}%;width:${Math.max(.6, x(s.band[1]) - x(s.band[0]))}%"></span>
+  const L = LV(state.level), sig = L.signal, sl = sleeveSummary(state.level);
+  const max = Math.max(...sl.map(s => Math.max(s.policy, s.w, s.risk))) || 1, x = v => Math.min(100, 100 * v / max);
+  const scaled = sig.policy_forecast_vol > sig.target_vol + 1e-4;
+  $('#alloc-sub').textContent = `Risk budget ${pct(sig.target_vol)} a year (the long-run volatility of a ${state.level}/${100 - state.level} mix). ` +
+    `Forecast risk of the policy mix today ${pct(sig.policy_forecast_vol)}${scaled ? ', above budget, so part moves to T-bills' : ', within budget'}; of this month's mix ${pct(sig.forecast_vol)}.`;
+  $('#alloc').innerHTML = `<div class="scroll-x"><table class="table alloc-t"><thead><tr><th>Asset class</th><th>This month</th><th>Policy</th><th class="left bullet-h">Weight vs policy <span class="leg"><i class="lg-band"></i>policy <i class="lg-w"></i>this month <i class="lg-r"></i>risk</span></th><th>Risk share</th><th class="left">Signal</th></tr></thead>
+    <tbody>${sl.map(s => `<tr><td><i class="swatch" style="background:${SLEEVE_COLORS[s.g]}"></i>${esc(s.label)} <span class="tiny">${s.t}</span></td><td><b>${pct(s.w)}</b></td><td>${pct(s.policy, 0)}</td>
+      <td class="left"><div class="bullet" title="Policy ${pct(s.policy, 0)}, this month ${pct(s.w, 1)}">
+        <span class="band" style="left:0;width:${Math.max(.6, x(s.policy))}%"></span>
         <span class="wbar" style="width:${x(s.w)}%;background:${SLEEVE_COLORS[s.g]}"></span>
-        <span class="rtick" style="left:${x(Math.max(0, s.risk))}%"></span></div>
-        <div class="tiny">${pct(s.band[0], 0)} to ${pct(s.band[1], 0)}</div></td>
-      <td>${pct(s.risk)}</td></tr>`).join('')}</tbody></table></div>`;
+        <span class="rtick" style="left:${x(Math.max(0, s.risk))}%"></span></div></td>
+      <td>${pct(s.risk)}</td><td class="left">${trendBadge(state.level, s.t)}</td></tr>`).join('')}</tbody></table></div>`;
 }
 
 function drawGlide() {
-  const lv = SITE.paths.levels, keys = SLEEVE_ORDER(), sel = lv.indexOf(state.level);
-  const c = draw('glide', {
-    grid: {left: 4, right: 10, top: 10, bottom: 24, containLabel: true},
-    tooltip: {...TIP, trigger: 'axis', formatter: ps => `<b>Risk level ${lv[ps[0].dataIndex]}</b><br>` +
-      ps.slice().reverse().filter(p => p.value > .0005).map(p => `${p.marker}${esc(p.seriesName)}: ${pct(p.value, 0)}`).join('<br>')},
-    xAxis: {type: 'category', data: lv.map(String), boundaryGap: false, ...AXIS},
+  const L = LV(state.level), d = SITE.track_dates, e = L.track.exposure;
+  const cash = e.VTI.map((v, i) => Math.max(0, 1 - v - e.IEF[i]));
+  const ser = [['VTI', SITE.sleeves.equity.label, e.VTI, SLEEVE_COLORS.equity], ['IEF', SITE.sleeves.rates.label, e.IEF, SLEEVE_COLORS.rates],
+    ['BIL', SITE.sleeves.cash.label, cash, SLEEVE_COLORS.cash]];
+  draw('glide', {
+    grid: {left: 4, right: 10, top: 30, bottom: 46, containLabel: true},
+    legend: {top: 0, left: 0, textStyle: {color: '#6e6e73'}},
+    tooltip: {...TIP, trigger: 'axis', formatter: ps => `<b>${d[ps[0].dataIndex]}</b><br>` + ps.map(p => `${p.marker}${esc(p.seriesName)}: ${pct(p.value, 0)}`).join('<br>')},
+    dataZoom: [{type: 'inside'}, {type: 'slider', height: 18, bottom: 6, borderColor: '#e6e6eb', fillerColor: '#257de014', handleStyle: {color: '#257de0'}}],
+    xAxis: {type: 'category', data: d, boundaryGap: false, ...AXIS},
     yAxis: {type: 'value', max: 1, ...AXIS, axisLabel: {color: '#6e6e73', formatter: v => Math.round(v * 100) + '%'}},
-    series: keys.map((g, i) => ({name: SITE.sleeves[g].label, type: 'line', stack: 'w', symbol: 'none', lineStyle: {width: 0},
-      areaStyle: {color: SLEEVE_COLORS[g], opacity: .9}, itemStyle: {color: SLEEVE_COLORS[g]},
-      data: lv.map(l => SITE.levels[String(l)].sleeves[g]),
-      markLine: i === 0 ? {symbol: 'none', silent: true, lineStyle: {color: '#1d1d1f', width: 2, type: 'solid'}, label: {show: false}, data: [{xAxis: sel}]} : undefined})),
-  }, 260);
-  if (c && !c.__bound) {
-    c.__bound = true;
-    c.getZr().on('click', e => { const p = c.convertFromPixel({seriesIndex: 0}, [e.offsetX, e.offsetY]); if (!p) return;
-      const i = Math.max(0, Math.min(lv.length - 1, Math.round(p[0]))); setLevel(lv[i]); });
-  }
+    series: ser.map(([t, name, data, color]) => ({name: `${name} (${t})`, type: 'line', stack: 'w', symbol: 'none', step: 'end', lineStyle: {width: 0},
+      areaStyle: {color, opacity: .9}, itemStyle: {color}, data})),
+  }, 280);
 }
 
 function drawPerformance() {
   const L = SITE.levels[String(state.level)], b = bench(), d = SITE.track_dates, a = state.amount || 10000;
-  $('#track-sub').textContent = `Walk-forward since ${d[0]}: each quarter the model re-estimated and re-optimized level ${state.level} using only data available then. Net of 15 bp per unit traded. Value of ${usd(a)}.`;
+  $('#track-sub').textContent = `Walk-forward since ${d[0]}: each month level ${state.level} was set using only data up to the prior month end. ` +
+    `Rules chosen on ${d[0].slice(0, 4)}-${SITE.meta.design_end.slice(0, 4)}; ${SITE.meta.holdout_start.slice(0, 4)} on is the untouched holdout. ` +
+    `Net of 10 bp a year in fund fees and 10 bp per dollar traded, for model and benchmark alike. Value of ${usd(a)}.`;
   const dd = nav => { let peak = -Infinity; return nav.map(v => { peak = Math.max(peak, v); return v / peak - 1; }); };
-  const crisis = [['Dot-com', '2000-04', '2002-10'], ['GFC', '2007-11', '2009-02'], ['COVID', '2020-01', '2020-03'], ['2022', '2022-01', '2022-10']]
+  const crisis = [['73-74', '1973-01', '1974-09'], ['87', '1987-08', '1987-11'], ['Dot-com', '2000-04', '2002-10'], ['GFC', '2007-11', '2009-02'], ['COVID', '2020-01', '2020-03'], ['2022', '2022-01', '2022-10']]
     .map(([n, s, e]) => [{name: n, xAxis: s}, {xAxis: e}]);
   const mName = `Risk level ${state.level}`, bName = benchShort();
   draw('perf', {
@@ -454,23 +454,32 @@ function drawPerformance() {
       {type: 'value', gridIndex: 1, max: 0, ...AXIS, name: 'Drawdown', nameTextStyle: {color: '#86868b', fontSize: 11, align: 'left'}, axisLabel: {color: '#6e6e73', formatter: v => Math.round(v * 100) + '%'}}],
     series: [
       {name: mName, type: 'line', data: L.track.nav.map(v => v * a), symbol: 'none', lineStyle: {width: 2, color: MODEL_COLOR}, itemStyle: {color: MODEL_COLOR},
-        markArea: {silent: true, itemStyle: {color: '#f4f4f6'}, label: {color: '#a1a1a6', fontSize: 10}, data: crisis}},
+        markArea: {silent: true, itemStyle: {color: '#f4f4f6'}, label: {color: '#a1a1a6', fontSize: 10}, data: crisis},
+        markLine: {symbol: 'none', silent: true, lineStyle: {color: '#1d1d1f', type: 'dashed', width: 1}, label: {formatter: 'holdout →', color: '#6e6e73', position: 'insideEndTop'},
+          data: [{xAxis: SITE.meta.holdout_start}]}},
       {name: bName, type: 'line', data: b.nav.map(v => v * a), symbol: 'none', lineStyle: {width: 1.5, color: BENCH_COLOR}, itemStyle: {color: BENCH_COLOR}},
       {name: mName, type: 'line', xAxisIndex: 1, yAxisIndex: 1, data: dd(L.track.nav), symbol: 'none', lineStyle: {width: 1, color: MODEL_COLOR}, areaStyle: {color: '#257de026'}, tooltip: {show: false}},
       {name: bName, type: 'line', xAxisIndex: 1, yAxisIndex: 1, data: dd(b.nav), symbol: 'none', lineStyle: {width: 1, color: BENCH_COLOR}, tooltip: {show: false}},
     ],
   }, narrow() ? 400 : 480);
-  const ms = L.track.stats, bs = b.stats, rows = [
+  const L0 = LV(state.level), ms = L.track.stats, bs = b.stats, rows = [
     ['Annualized return', pct(ms.cagr), pct(bs.cagr), signed(ms.cagr - bs.cagr)],
     ['Annualized volatility', pct(ms.vol), pct(bs.vol), signed(ms.vol - bs.vol)],
     ['Sharpe ratio', ms.sharpe.toFixed(2), bs.sharpe.toFixed(2), (ms.sharpe - bs.sharpe >= 0 ? '+' : '') + (ms.sharpe - bs.sharpe).toFixed(2)],
     ['Max drawdown', pct(ms.max_drawdown), pct(bs.max_drawdown), signed(ms.max_drawdown - bs.max_drawdown)],
     ['Worst 12 months', pct(ms.worst_12m), pct(bs.worst_12m), signed(ms.worst_12m - bs.worst_12m)],
-    ['Average equity weight', pct(L.track.avg_stocks, 0), '60%', ''],
+    ['Average in stocks', pct(L.track.avg_stocks, 0), pct(state.bench === 'classic' ? .6 : state.level / 100, 0), ''],
+    ['Trading a year', pct(L0.track.turnover, 0), '', 'of portfolio value'],
   ];
+  const per = ['design', 'holdout'].map(k => ({k, t: SITE.research.periods[k].table.find(r => r.level === state.level)}));
   $('#trackstats').innerHTML = `<div class="scroll-x"><table class="table stats"><thead><tr><th></th><th>${esc(mName)}</th><th>${esc(b.name)}</th><th>Difference</th></tr></thead>
     <tbody>${rows.map(r => `<tr><td>${r[0]}</td><td><b>${r[1]}</b></td><td>${r[2]}</td><td class="muted">${r[3]}</td></tr>`).join('')}</tbody></table></div>
-    <p class="note">Before each ETF launched, its returns are factor-model estimates, so the early years of this test rely partly on estimates. Shaded: crisis windows.</p>`;
+    <h3 class="mt">By period, against the ${state.level}/${100 - state.level} static mix</h3>
+    <div class="scroll-x"><table class="table"><thead><tr><th>Period</th><th>Return</th><th>Benchmark</th><th>Volatility</th><th>Benchmark</th><th>Sharpe</th><th>Benchmark</th><th>Biggest fall</th><th>Benchmark</th></tr></thead>
+    <tbody>${per.map(({k, t}) => `<tr${k === 'holdout' ? ' class="base"' : ''}><td>${k === 'design' ? `Design ${SITE.meta.first.slice(0, 4)}-${SITE.meta.design_end.slice(0, 4)}` : `Holdout ${SITE.meta.holdout_start.slice(0, 4)}-${SITE.meta.last.slice(0, 4)}`}</td>
+      <td>${pct(t.m_cagr)}</td><td class="muted">${pct(t.b_cagr)}</td><td>${pct(t.m_vol)}</td><td class="muted">${pct(t.b_vol)}</td>
+      <td>${t.m_sharpe.toFixed(2)}</td><td class="muted">${t.b_sharpe.toFixed(2)}</td><td>${pct(t.m_max_drawdown)}</td><td class="muted">${pct(t.b_max_drawdown)}</td></tr>`).join('')}</tbody></table></div>
+    <p class="note">Every number is real index history; nothing is backfilled. Shaded: crisis windows. Dashed line: start of the holdout.</p>`;
 }
 
 function yearReturns(nav, dates) {
@@ -486,12 +495,12 @@ function yearReturns(nav, dates) {
 }
 function drawCalendar() {
   const L = SITE.levels[String(state.level)], b = bench(), d = SITE.track_dates;
-  const m = yearReturns(L.track.nav, d), k = yearReturns(b.nav, d), years = Object.keys(m);
+  const m = yearReturns(L.track.nav, d), k = yearReturns(b.nav, d), years = Object.keys(m).slice(-32);
   const cell = (v, scale) => { const n = Math.round(v * 100); return `<td style="${divColor(v / scale)}">${n < 0 ? '−' + -n : n}</td>`; };
   const row = (name, f, scale) => `<tr><th>${esc(name)}</th>${years.map(y => cell(f(y), scale)).join('')}</tr>`;
   $('#cal').innerHTML = `<div class="scroll-x"><table class="cal"><thead><tr><th></th>${years.map(y => `<th>${m[y].partial ? y.slice(2) + '*' : "'" + y.slice(2)}</th>`).join('')}</tr></thead>
     <tbody>${row('Level ' + state.level, y => m[y].r, .25)}${row(benchShort(), y => k[y].r, .25)}${row('Difference', y => m[y].r - k[y].r, .1)}</tbody></table></div>
-    <p class="note">Percent. Blue positive, red negative; the difference row uses a tighter scale. * year to date.</p>`;
+    <p class="note">Percent, last 32 years. Blue positive, red negative; the difference row uses a tighter scale. * year to date.</p>`;
 }
 
 function drawStress() {
@@ -505,21 +514,14 @@ function drawStress() {
 }
 
 function drawRegimes() {
-  const L = SITE.levels[String(state.level)], b = bench(), held = holdingsOf(state.level);
+  const L = LV(state.level), b = bench();
   const keys = Object.keys(SITE.phase_labels).filter(k => k !== 'all');
-  const rows = ['all', ...keys].map(k => {
-    const m = L.phases[k], x = b.phases?.[k];
-    const ranked = held.filter(h => h.phases[k]).sort((p, q) => q.phases[k].return - p.phases[k].return);
-    return {k, m, x, best: ranked.slice(0, 2), worst: ranked.slice(-2).reverse()};
-  });
-  const chip = h => `<span class="chip">${h.t} <b class="${h.r >= 0 ? 'pos' : 'neg'}">${signed(h.r, 0)}</b></span>`;
-  $('#regimes').innerHTML = `<div class="scroll-x"><table class="table"><thead><tr><th>Regime</th><th>Months</th><th>Level ${state.level}</th><th>${esc(benchShort())}</th><th>Difference</th><th>Worst month</th><th>% months up</th><th class="left">Best holdings</th><th class="left">Worst holdings</th></tr></thead>
+  const rows = ['all', ...keys].map(k => ({k, m: L.phases[k], x: b.phases?.[k]})).filter(r => r.m);
+  $('#regimes').innerHTML = `<div class="scroll-x"><table class="table"><thead><tr><th>Regime</th><th>Months</th><th>Level ${state.level}</th><th>${esc(benchShort())}</th><th>Difference</th><th>Worst month</th><th>Benchmark worst</th><th>% months up</th></tr></thead>
     <tbody>${rows.map(r => { const diff = r.x ? r.m.return - r.x.return : null;
-      return `<tr${r.k === 'all' ? ' class="base"' : ''}><td>${esc(SITE.phase_labels[r.k])}</td><td>${SITE.phase_months[r.k]}</td>
+      return `<tr${r.k === 'all' ? ' class="base"' : ''}><td>${esc(SITE.phase_labels[r.k])}</td><td>${r.m.months}</td>
         <td><span class="cellchip" style="${divColor(r.m.return / .2)}">${signed(r.m.return)}</span></td><td>${r.x ? signed(r.x.return) : '–'}</td>
-        <td class="${diff >= 0 ? 'pos' : 'neg'}">${diff === null ? '–' : signed(diff)}</td><td>${pct(r.m.worst_month)}</td><td>${pct(r.m.up_share, 0)}</td>
-        <td class="left nowrap">${r.best.map(h => chip({t: h.t, r: h.phases[r.k].return})).join(' ')}</td>
-        <td class="left nowrap">${r.worst.map(h => chip({t: h.t, r: h.phases[r.k].return})).join(' ')}</td></tr>`; }).join('')}</tbody></table></div>
+        <td class="${diff >= 0 ? 'pos' : 'neg'}">${diff === null ? '–' : signed(diff)}</td><td>${pct(r.m.worst_month)}</td><td class="muted">${r.x ? pct(r.x.worst_month) : '–'}</td><td>${pct(r.m.up_share, 0)}</td></tr>`; }).join('')}</tbody></table></div>
     <p class="note">Regimes from FRED: NBER recessions; CPI up 4% or more over 12 months; Fed funds up or down 1 point or more over 12 months; US stocks 20% or more below their high.</p>`;
 }
 
@@ -549,45 +551,82 @@ function drawCalibration() {
   }, 300), 0);
 }
 
-function drawFits() {
-  const rows = SITE.order.map(t => ({t, ...SITE.tickers[t]})).sort((a, b) => a.real_start.localeCompare(b.real_start));
-  setTimeout(() => { const el = $('#fits'); if (el) el.innerHTML = `<div class="scroll-x"><table class="table"><thead><tr><th>ETF</th><th class="left">Real prices since</th><th class="left">Earlier months estimated from</th><th>Fit R²</th><th>Share estimated</th></tr></thead>
-    <tbody>${rows.map(r => { const [q, cls] = fitQuality(r.r2, r.t); return `<tr><td><b>${r.t}</b></td><td class="left">${esc(r.real_start)}</td><td class="left">${r.factors.map(esc).join(', ')}</td>
-      <td><span class="${cls}">${r.t === 'BIL' ? 'n/a' : r.r2.toFixed(2)} · ${q}</span></td><td>${pct(r.backfilled_share, 0)}</td></tr>`; }).join('')}</tbody></table></div>`; }, 0);
+function drawResearch() {
+  setTimeout(() => {
+    const R = SITE.research, el = $('#research');
+    if (!el) return;
+    const lvls = [20, 30, 40, 50, 60, 70, 80];
+    const hold = R.periods.holdout.table.filter(r => lvls.includes(r.level));
+    const rb = R.robustness.filter(r => r.level === 60);
+    const tests = [...new Set(rb.map(r => r.test))];
+    el.innerHTML = `
+      <h3>Holdout, ${SITE.meta.holdout_start.slice(0, 4)} to ${SITE.meta.last.slice(0, 4)}, every level</h3>
+      <div class="scroll-x"><table class="table"><thead><tr><th>Level</th><th>Return</th><th>Benchmark</th><th>Sharpe</th><th>Benchmark</th><th>Biggest fall</th><th>Benchmark</th><th>Avg in T-bills</th></tr></thead>
+      <tbody>${hold.map(t => `<tr><td>${t.level}</td><td>${pct(t.m_cagr)}</td><td class="muted">${pct(t.b_cagr)}</td><td>${t.m_sharpe.toFixed(2)}</td><td class="muted">${t.b_sharpe.toFixed(2)}</td>
+        <td>${pct(t.m_max_drawdown)}</td><td class="muted">${pct(t.b_max_drawdown)}</td><td>${pct(t.avg_cash, 0)}</td></tr>`).join('')}</tbody></table></div>
+      <p class="note">One-sided bootstrap p-values for the Sharpe gain (stationary bootstrap, 12-month blocks): holdout ${Object.entries(R.periods.holdout.p_value).map(([k, v]) => `level ${k} ${v.toFixed(2)}`).join(', ')};
+      full period ${Object.entries(R.periods.full.p_value).map(([k, v]) => `level ${k} ${v.toFixed(2)}`).join(', ')}. Suggestive, not conclusive.</p>
+
+      <h3 class="mt">Same realized risk</h3><p class="sub">The model runs below its budget on average, so compare it with a benchmark of equal realized volatility, ${SITE.meta.first.slice(0, 4)} to now.</p>
+      <div class="scroll-x"><table class="table"><thead><tr><th>Benchmark</th><th>Model level</th><th>Volatility</th><th>Return</th><th>Sharpe</th><th>Biggest fall</th></tr></thead>
+      <tbody>${R.equal_risk.map(e => `<tr><td>${e.bench_level}/${100 - e.bench_level}</td><td>${e.model_level}</td><td>${pct(e.model.vol)} <span class="muted">vs ${pct(e.bench.vol)}</span></td>
+        <td><b>${pct(e.model.cagr)}</b> <span class="muted">vs ${pct(e.bench.cagr)}</span></td><td>${e.model.sharpe.toFixed(2)} <span class="muted">vs ${e.bench.sharpe.toFixed(2)}</span></td>
+        <td>${pct(e.model.max_drawdown)} <span class="muted">vs ${pct(e.bench.max_drawdown)}</span></td></tr>`).join('')}</tbody></table></div>
+
+      <h3 class="mt">Decade by decade, level 60</h3>
+      <div class="scroll-x"><table class="table"><thead><tr><th>Decade</th><th>Return</th><th>60/40</th><th>Sharpe</th><th>60/40</th><th>Biggest fall</th><th>60/40</th></tr></thead>
+      <tbody>${R.decades.map(x => `<tr><td>${x.decade}</td><td>${pct(x.m_cagr)}</td><td class="muted">${pct(x.b_cagr)}</td><td class="${x.m_sharpe >= x.b_sharpe ? 'pos' : 'neg'}">${x.m_sharpe.toFixed(2)}</td><td class="muted">${x.b_sharpe.toFixed(2)}</td>
+        <td>${pct(x.m_dd)}</td><td class="muted">${pct(x.b_dd)}</td></tr>`).join('')}</tbody></table></div>
+      <p class="note">The model lost to 60/40 in 1975-1994 and 2015-2024: markets that dipped and rebounded within months whipsawed the trend rule. It won big in
+      1965-1974, 1995-2014 and every prolonged crash. That is the trade it makes.</p>
+
+      <h3 class="mt">What could break it (level 60, Sharpe gain over the benchmark)</h3>
+      <div class="scroll-x"><table class="table"><thead><tr><th>Test</th><th>Design</th><th>Holdout</th><th>Holdout, biggest fall saved</th></tr></thead>
+      <tbody>${tests.map(t => { const d = rb.find(r => r.test === t && r.period === 'design'), h = rb.find(r => r.test === t && r.period === 'holdout');
+        return `<tr><td>${esc(t)}</td><td class="${d.sharpe_gain >= 0 ? 'pos' : 'neg'}">${(d.sharpe_gain >= 0 ? '+' : '') + d.sharpe_gain.toFixed(2)}</td>
+          <td class="${h.sharpe_gain >= 0 ? 'pos' : 'neg'}">${(h.sharpe_gain >= 0 ? '+' : '') + h.sharpe_gain.toFixed(2)}</td><td>${signed(h.dd_gain)}</td></tr>`; }).join('')}</tbody></table></div>
+      <p class="note">Acting a full month late erases the design-period gain: the rule needs to be followed when the month ends. Higher trading costs shrink the gain
+      but keep the drawdown protection.</p>
+
+      <details class="method"><summary>Every variant, scored on the holdout (for transparency, none chosen here)</summary>
+      <p class="sub">${R.protocol.variants} variants in ${R.protocol.rounds} rounds were scored on ${R.protocol.design[0]} to ${R.protocol.design[1]} only. Chosen: <b>${esc(R.chosen.label)}</b>.
+      ${R.all_variants_holdout.filter(v => v.holdout_sharpe_gain > 0).length} of ${R.all_variants_holdout.length} beat their benchmark's Sharpe in the holdout.</p>
+      <div class="scroll-x"><table class="table"><thead><tr><th class="left">Variant</th><th>Holdout Sharpe gain</th><th>No deeper falls</th></tr></thead>
+      <tbody>${R.all_variants_holdout.slice().sort((a, b) => b.holdout_sharpe_gain - a.holdout_sharpe_gain).map(v => `<tr${v.label === R.chosen.label ? ' class="base"' : ''}><td class="left">${esc(v.label)}${v.label === R.chosen.label ? ' · chosen' : ''}</td>
+        <td class="${v.holdout_sharpe_gain >= 0 ? 'pos' : 'neg'}">${(v.holdout_sharpe_gain >= 0 ? '+' : '') + v.holdout_sharpe_gain.toFixed(3)}</td><td>${v.holdout_dd_ok ? 'yes' : 'no'}</td></tr>`).join('')}</tbody></table></div></details>`;
+  }, 0);
 }
 
 function methodHtml() {
-  const md = SITE.method, vt = SITE.view_test;
-  return `<details class="method" open><summary>How the mix is chosen</summary>
+  const R = SITE.research, md = SITE.method;
+  return `<details class="method" open><summary>The rules</summary>
     <ol>
-      <li><b>Expected returns (Black-Litterman).</b> Start from the returns a diversified reference investor must expect for holding each ETF
-        (reverse optimization, risk aversion ${md.risk_aversion_delta}, τ = ${md.tau}).         ${md.view_weight > 0 ? `trusted at ${md.view_weight} of full weight` : 'Black-Litterman can then tilt toward each ETF\'s own past return. We tested this (below): every amount of trust in past returns lowered the out-of-sample Sharpe ratio, so the live model uses the equilibrium returns alone'}.</li>
-      <li><b>Guard rails.</b> Each risk level has a reference split between sleeves (level 0: mostly bonds and cash; level 100: mostly stocks).
-        The model can move each sleeve up to ${pct(md.band, 0)} away from it. Broad core funds can be up to ${pct(md.core_cap, 0)},
-        narrow satellite funds up to ${pct(md.satellite_cap, 0)}.</li>
-      <li><b>Optimization.</b> Inside the guard rails, maximize expected return minus a risk penalty. The penalty is set so that, with no
-        views, the best mix has the same volatility as the level's reference. Positions under ${pct(md.min_weight, 0)} are dropped.</li>
-      <li><b>Covariance.</b> Ledoit-Wolf shrinkage over ${md.windows.join(', ')}-month windows, blended.</li>
+      <li><b>Benchmark and risk budget.</b> Level L is compared with L% US stocks and (100 - L)% 10-year Treasuries, rebalanced monthly. Its risk budget is that mix's
+        volatility measured on all history up to the prior month.</li>
+      <li><b>Trend.</b> Stocks and Treasuries are each held only while their trailing 12-month return beats T-bills (Moskowitz, Ooi and Pedersen 2012). Otherwise their weight goes to T-bills.</li>
+      <li><b>Risk forecast.</b> Volatility is the average of the last one and three months of daily returns; the stock-bond correlation uses three months, shrunk ${pct(md.corr_shrink, 0)} toward its long-run average.
+        If the forecast risk of the mix exceeds the budget, it is scaled down and the rest held in T-bills. No borrowing, no shorting.</li>
+      <li><b>Costs.</b> ${Math.round(md.fee * 1e4)} bp a year in fund fees and ${Math.round(md.trade_cost * 1e4)} bp per dollar traded, charged to model and benchmark alike.</li>
     </ol></details>
-    ${vt ? `<details class="method"><summary>How much should history count? (tested)</summary>
-      <p>Same walk-forward test at risk level 50 with different trust in past returns. Higher Sharpe is better.</p>
-      <div class="scroll-x"><table class="table"><thead><tr><th>Trust in history</th><th>Return a year</th><th>Volatility</th><th>Sharpe</th><th>Biggest fall</th></tr></thead>
-      <tbody>${vt.map(v => `<tr${v.view_weight === md.view_weight ? ' class="base"' : ''}><td>${v.view_weight === 0 ? 'None (equilibrium only)' : v.view_weight === 1 ? 'Full' : v.view_weight + ' of full'}${v.view_weight === md.view_weight ? ' · used' : ''}</td>
-        <td>${pct(v.cagr)}</td><td>${pct(v.vol)}</td><td>${v.sharpe.toFixed(2)}</td><td>${pct(v.max_drawdown)}</td></tr>`).join('')}</tbody></table></div></details>` : ''}
+    <details class="method" open><summary>How the rules were chosen</summary>
+      <p>The protocol was committed to the repository before any result was seen. Data ${esc(SITE.meta.data_first)} on; the record starts ${esc(R.protocol.start)} after three years of warm-up.
+      Design period ${esc(R.protocol.design[0])} to ${esc(R.protocol.design[1])}: ${R.protocol.variants} variants (trend rule, whether bonds get a trend rule, volatility window, how far the stock share may tilt,
+      a no-trade band) were scored there only. Choice rule: ${esc(R.protocol.choice_rule)}. The holdout from ${esc(R.protocol.holdout_start)} was run once, after the choice was frozen.</p></details>
+    <details class="method" open><summary>Results, robustness and every variant</summary><div id="research"></div></details>
     <details class="method"><summary>Were the forecast ranges honest?</summary>
-      <p>Each January since ${SITE.calibration[0].year}, the model (risk level 50, data to that date only) gave a 90% range for the next 12 months.</p>
+      <p>Each January since ${SITE.calibration[0].year}, a 90% range for the next 12 months at risk level 50, from the model's record up to that date only.</p>
       <div id="calib" class="chart"></div></details>
-    <details class="method"><summary>Data: real prices and estimated history for each ETF</summary>
-      <p>Monthly total returns (dividends reinvested) from each ETF's launch. For earlier months, each ETF's excess return is regressed on a few
-      public factors that match what it holds; the fit is applied to the factors' history with zero alpha, plus a real residual from the fund's
-      own history so estimated months are as noisy as real ones. Strong fits (stocks, Treasuries) are reliable; weak ones (gold, managed futures)
-      are rough. Raw prices are kept private under the data provider's terms; only these derived results are published.</p>
-      <div id="fits"></div></details>
+    <details class="method"><summary>Data</summary>
+      <p>US stocks: Ken French Data Library market return (CRSP, all NYSE, AMEX and Nasdaq stocks). Treasuries: a 10-year par bond bought at each month-end yield and repriced a month later,
+      from FRED daily constant-maturity yields (monthly-average yields are not used; they would smooth returns and flatter a trend rule). T-bills: Ken French one-month rate.
+      Daily stock returns and daily yields give the realized risk. IEF holds 7 to 10-year Treasuries, slightly shorter than the 10-year series. All derived data are in the repository.</p></details>
     <details class="method"><summary>Simulations and stress tests</summary>
-      <p>${SITE.paths.paths} futures per risk level, each built from ${SITE.paths.block}-month stretches of history (crises included). The average return of each
-      ETF is moved to the model's expected return, so history supplies the shape and the model supplies the level. ${pct(SITE.paths.cost * 100, 0).replace('%', '')} bp a year of costs.
-      Stress tests start each future with real months from one phase: recession (NBER), high inflation (CPI up 4% or more over 12 months),
-      rising rates (Fed funds up 1 point or more over 12 months), stock bear market (US market 20% or more below its high).</p></details>`;
+      <p>${SITE.paths.paths} futures per risk level, each built from ${SITE.paths.block}-month stretches of the model's own walk-forward record (crises included).
+      History supplies the return over T-bills; today's T-bill rate (${pct(SITE.meta.cash_now)}) is added back. Stress tests start each future with real months from one regime:
+      recession (NBER), high inflation (CPI up 4% or more over 12 months), rising rates (Fed funds up 1 point or more over 12 months), stock bear market (US market 20% or more below its high).</p></details>
+    <details class="method"><summary>Live record</summary>
+      <p>From ${esc(SITE.signal_log[0]?.as_of || SITE.meta.as_of)}, each month's positions are appended to <code>riskpath_quant/data/v3_signal_log.csv</code> and never rewritten,
+      so the model builds a true out-of-sample record going forward.</p></details>`;
 }
 
 // ---------------------------------------------------------------- Plan
@@ -723,10 +762,11 @@ function updatePlan() {
   <div class="card"><h2>Implementation</h2><p class="sub">Orders for ${usd(p.initial)} today and ${usd(p.monthly)} each month at risk level ${level}.</p>
     <div id="orders"></div>
     <ol class="steps">
-      <li>Use a brokerage account with commission-free ETFs and fractional shares. Fill tax-advantaged accounts (IRA, 401(k) brokerage window) first.</li>
-      <li>Buy each ETF by dollar amount ("Buy now").</li>
-      <li>Automate the monthly amounts, or direct each month's contribution to the most underweight fund.</li>
-      <li>Rebalance annually, or when an asset class drifts more than 5 points from target. Track drift on the Holdings page.</li>
+      <li>Use a brokerage account with commission-free ETFs and fractional shares.</li>
+      <li>Buy each fund by dollar amount ("Buy now").</li>
+      <li>Check the model once a month, right after the month ends. When a trend breaks or risk jumps, it moves part of the money to BIL; follow it within a few days.
+        At level ${level} the model traded about ${pct(SITE.levels[String(level)].track.turnover, 0)} of the portfolio a year on average.</li>
+      <li>Hold it in a tax-advantaged account if you can: monthly switches in a taxable account create taxable gains.</li>
     </ol>
     <div class="actions"><button class="btn primary" id="save-target">Save as my target for Holdings</button><span class="status" id="save-status"></span></div>
     <p class="note">RiskPath does not place trades or connect to a broker. Check fees, taxes and your own situation before investing.</p></div>`;
@@ -745,7 +785,7 @@ function saveTarget(level, p, verified) {
   const hs = holdingsOf(level), total = hs.reduce((s, h) => s + h.w, 0);
   const weights = hs.map(h => h.w / total);
   weights[weights.length - 1] = 1 - weights.slice(0, -1).reduce((a, b) => a + b, 0);
-  const t = {version: 1, source: 'market', assets: hs.map(h => h.t), weights, dataAsOf: SITE.meta.as_of,
+  const t = {version: 1, source: 'riskpath-v3', assets: hs.map(h => h.t), weights, dataAsOf: SITE.meta.as_of,
     savedAt: new Date().toISOString(), goal: p.goal, years: p.years, monthly: p.monthly, level, verified};
   try { localStorage.setItem('riskpath.target.v1', JSON.stringify(t)); $('#save-status').innerHTML = 'Saved. <a href="./holdings.html">Open Holdings →</a>'; }
   catch (e) { $('#save-status').textContent = 'Could not save in this browser.'; }

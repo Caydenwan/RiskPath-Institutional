@@ -1,0 +1,345 @@
+{
+ "robustness": [
+  {
+   "test": "as chosen",
+   "period": "design",
+   "level": 40,
+   "sharpe_gain": 0.16308384364416367,
+   "cagr_gain": 0.002977028533128312,
+   "dd_gain": 0.1165302020382033
+  },
+  {
+   "test": "as chosen",
+   "period": "design",
+   "level": 60,
+   "sharpe_gain": 0.1119636362036216,
+   "cagr_gain": 0.0002542835303203095,
+   "dd_gain": 0.16122858714272126
+  },
+  {
+   "test": "as chosen",
+   "period": "design",
+   "level": 80,
+   "sharpe_gain": 0.07680693644360531,
+   "cagr_gain": -0.002326185314047713,
+   "dd_gain": 0.19661568681397779
+  },
+  {
+   "test": "as chosen",
+   "period": "holdout",
+   "level": 40,
+   "sharpe_gain": 0.07969906973308316,
+   "cagr_gain": -0.004057990592799099,
+   "dd_gain": 0.13634473942597425
+  },
+  {
+   "test": "as chosen",
+   "period": "holdout",
+   "level": 60,
+   "sharpe_gain": 0.1298828655500861,
+   "cagr_gain": -0.0022942789281636955,
+   "dd_gain": 0.19519209763043432
+  },
+  {
+   "test": "as chosen",
+   "period": "holdout",
+   "level": 80,
+   "sharpe_gain": 0.15370801817849755,
+   "cagr_gain": -0.00031396416976003927,
+   "dd_gain": 0.25647461015500217
+  },
+  {
+   "test": "signals one month late",
+   "period": "design",
+   "level": 40,
+   "sharpe_gain": -0.0019102045101728748,
+   "cagr_gain": -0.007628924186889208,
+   "dd_gain": 0.09139973791268308
+  },
+  {
+   "test": "signals one month late",
+   "period": "design",
+   "level": 60,
+   "sharpe_gain": -0.06212579054701045,
+   "cagr_gain": -0.01394384817954708,
+   "dd_gain": 0.1241922138318321
+  },
+  {
+   "test": "signals one month late",
+   "period": "design",
+   "level": 80,
+   "sharpe_gain": -0.1027764255294204,
+   "cagr_gain": -0.02074349537258291,
+   "dd_gain": 0.14923327396669583
+  },
+  {
+   "test": "signals one month late",
+   "period": "holdout",
+   "level": 40,
+   "sharpe_gain": 0.03382741545017898,
+   "cagr_gain": -0.005289743560775717,
+   "dd_gain": 0.11672201886507394
+  },
+  {
+   "test": "signals one month late",
+   "period": "holdout",
+   "level": 60,
+   "sharpe_gain": 0.055027503675893485,
+   "cagr_gain": -0.006064817787584831,
+   "dd_gain": 0.19496089336456102
+  },
+  {
+   "test": "signals one month late",
+   "period": "holdout",
+   "level": 80,
+   "sharpe_gain": 0.07263573787652922,
+   "cagr_gain": -0.0056683195318536495,
+   "dd_gain": 0.255554100122486
+  },
+  {
+   "test": "trading cost x3 (30 bp)",
+   "period": "design",
+   "level": 40,
+   "sharpe_gain": 0.12033209693106445,
+   "cagr_gain": -3.4712109656220846e-05,
+   "dd_gain": 0.11650267520405455
+  },
+  {
+   "test": "trading cost x3 (30 bp)",
+   "period": "design",
+   "level": 60,
+   "sharpe_gain": 0.07538646638504226,
+   "cagr_gain": -0.00300953968602502,
+   "dd_gain": 0.16120192815779721
+  },
+  {
+   "test": "trading cost x3 (30 bp)",
+   "period": "design",
+   "level": 80,
+   "sharpe_gain": 0.04526058326950222,
+   "cagr_gain": -0.005820119980365579,
+   "dd_gain": 0.1965984847450567
+  },
+  {
+   "test": "trading cost x3 (30 bp)",
+   "period": "holdout",
+   "level": 40,
+   "sharpe_gain": 0.019755843168397735,
+   "cagr_gain": -0.007507292320415138,
+   "dd_gain": 0.13395059386454933
+  },
+  {
+   "test": "trading cost x3 (30 bp)",
+   "period": "holdout",
+   "level": 60,
+   "sharpe_gain": 0.08217133192064907,
+   "cagr_gain": -0.005821688955115034,
+   "dd_gain": 0.1868753300422803
+  },
+  {
+   "test": "trading cost x3 (30 bp)",
+   "period": "holdout",
+   "level": 80,
+   "sharpe_gain": 0.11613704785800305,
+   "cagr_gain": -0.003870734995225833,
+   "dd_gain": 0.24451190395742328
+  },
+  {
+   "test": "trading cost x5 (50 bp)",
+   "period": "design",
+   "level": 40,
+   "sharpe_gain": 0.07716171598615745,
+   "cagr_gain": -0.003042028939954422,
+   "dd_gain": 0.11647514878307619
+  },
+  {
+   "test": "trading cost x5 (50 bp)",
+   "period": "design",
+   "level": 60,
+   "sharpe_gain": 0.0384352366283614,
+   "cagr_gain": -0.006268560782612731,
+   "dd_gain": 0.161175269585349
+  },
+  {
+   "test": "trading cost x5 (50 bp)",
+   "period": "design",
+   "level": 80,
+   "sharpe_gain": 0.013381928990218894,
+   "cagr_gain": -0.009309714828737992,
+   "dd_gain": 0.19629298912455673
+  },
+  {
+   "test": "trading cost x5 (50 bp)",
+   "period": "holdout",
+   "level": 40,
+   "sharpe_gain": -0.04079173856503704,
+   "cagr_gain": -0.010949287176633238,
+   "dd_gain": 0.1275103588162011
+  },
+  {
+   "test": "trading cost x5 (50 bp)",
+   "period": "holdout",
+   "level": 60,
+   "sharpe_gain": 0.03399593595800299,
+   "cagr_gain": -0.009342202866706062,
+   "dd_gain": 0.17861782735446097
+  },
+  {
+   "test": "trading cost x5 (50 bp)",
+   "period": "holdout",
+   "level": 80,
+   "sharpe_gain": 0.07818321252593052,
+   "cagr_gain": -0.007422178662628731,
+   "dd_gain": 0.23053552386083698
+  }
+ ],
+ "decades_level60": [
+  {
+   "decade": "1965-1974",
+   "m_cagr": 0.06371972980586715,
+   "b_cagr": 0.020894108648630283,
+   "m_sharpe": 0.18765395756904474,
+   "b_sharpe": -0.262485408409185,
+   "m_dd": -0.06312645908968928,
+   "b_dd": -0.3040546893120838
+  },
+  {
+   "decade": "1975-1984",
+   "m_cagr": 0.11758823653862338,
+   "b_cagr": 0.130032722011733,
+   "m_sharpe": 0.37773690890999134,
+   "b_sharpe": 0.3886412939899761,
+   "m_dd": -0.07255175655589985,
+   "b_dd": -0.10298430489620591
+  },
+  {
+   "decade": "1985-1994",
+   "m_cagr": 0.11223629347224451,
+   "b_cagr": 0.12840726199957553,
+   "m_sharpe": 0.5774087251047051,
+   "b_sharpe": 0.6586017787200772,
+   "m_dd": -0.14282610216936265,
+   "b_dd": -0.1742912033050491
+  },
+  {
+   "decade": "1995-2004",
+   "m_cagr": 0.11714634326965867,
+   "b_cagr": 0.10810737997688102,
+   "m_sharpe": 0.9144660924868926,
+   "b_sharpe": 0.7182068480388398,
+   "m_dd": -0.08933513522838377,
+   "b_dd": -0.21012663302254375
+  },
+  {
+   "decade": "2005-2014",
+   "m_cagr": 0.07668989546717575,
+   "b_cagr": 0.07227505244826782,
+   "m_sharpe": 0.9778275721272777,
+   "b_sharpe": 0.694299944110356,
+   "m_dd": -0.06957556462383185,
+   "b_dd": -0.28922430415125644
+  },
+  {
+   "decade": "2015-2024",
+   "m_cagr": 0.047103043301327086,
+   "b_cagr": 0.07941728011196059,
+   "m_sharpe": 0.4500653814222737,
+   "b_sharpe": 0.6363254318673509,
+   "m_dd": -0.094032206520822,
+   "b_dd": -0.21590651394798432
+  }
+ ],
+ "crises_level60": [
+  {
+   "crisis": "1973-74 oil shock",
+   "model": -0.039913625851979107,
+   "bench": -0.30405468931208357
+  },
+  {
+   "crisis": "1979-81 rate shock",
+   "model": -0.06538628085310327,
+   "bench": -0.10298430489620602
+  },
+  {
+   "crisis": "1987 crash",
+   "model": -0.14282610216936253,
+   "bench": -0.1742912033050492
+  },
+  {
+   "crisis": "2000-02 dot-com",
+   "model": -0.07291158792172248,
+   "bench": -0.2101266330225442
+  },
+  {
+   "crisis": "2007-09 GFC",
+   "model": -0.050647147449703445,
+   "bench": -0.28922430415125633
+  },
+  {
+   "crisis": "2020 COVID",
+   "model": -0.08482367461496088,
+   "bench": -0.09426341078669509
+  },
+  {
+   "crisis": "2022 inflation",
+   "model": -0.07414859771727389,
+   "bench": -0.2159065139479842
+  }
+ ],
+ "equal_risk_full": [
+  {
+   "bench_level": 40,
+   "model_level": 60,
+   "bench": {
+    "cagr": 0.07969506890697908,
+    "vol": 0.08211552241920687,
+    "sharpe": 0.4446800076819664,
+    "max_drawdown": -0.208777967132439,
+    "worst_12m": -0.18687446927464546
+   },
+   "model": {
+    "cagr": 0.08875145226499637,
+    "vol": 0.07588013946064569,
+    "sharpe": 0.5857792662400182,
+    "max_drawdown": -0.14282610216936253,
+    "worst_12m": -0.12665082372287007
+   }
+  },
+  {
+   "bench_level": 60,
+   "model_level": 80,
+   "bench": {
+    "cagr": 0.08962414460342916,
+    "vol": 0.10152407493444146,
+    "sharpe": 0.4680865644357883,
+    "max_drawdown": -0.3040546893120838,
+    "worst_12m": -0.2688145582794802
+   },
+   "model": {
+    "cagr": 0.09702402199200177,
+    "vol": 0.09462317378990204,
+    "sharpe": 0.5674508001538038,
+    "max_drawdown": -0.1929215030253184,
+    "worst_12m": -0.1778711019184508
+   }
+  },
+  {
+   "bench_level": 80,
+   "model_level": 100,
+   "bench": {
+    "cagr": 0.09846163016335985,
+    "vol": 0.12696299313420648,
+    "sharpe": 0.46154026034802126,
+    "max_drawdown": -0.4046700596073115,
+    "worst_12m": -0.3441916325803106
+   },
+   "model": {
+    "cagr": 0.10450088316477646,
+    "vol": 0.11486736814385819,
+    "sharpe": 0.5459376801908864,
+    "max_drawdown": -0.2425343897222222,
+    "worst_12m": -0.22859787876869564
+   }
+  }
+ ]
+}
