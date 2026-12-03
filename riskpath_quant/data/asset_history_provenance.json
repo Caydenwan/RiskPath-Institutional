@@ -1,5 +1,5 @@
 {
-  "retrieved_at_utc": "2026-12-03T14:46:17+00:00",
+  "retrieved_at_utc": "2026-12-03T14:49:17+00:00",
   "first_month": "1962-02-28",
   "last_month": "2026-09-30",
   "months": 776,
@@ -9,6 +9,10 @@
     "us_factors": {
       "url": "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/F-F_Research_Data_Factors_CSV.zip",
       "sha256": "b03d39e4bb253dda0f14893db3b78e64b40b8d6549a0fc0fd4111dae84c98618"
+    },
+    "us_factors_daily": {
+      "url": "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/F-F_Research_Data_Factors_daily_CSV.zip",
+      "sha256": "96c23b88e651cbfff3740a53f8225e59ee39893371e96385a1d8125ec2cd9c89"
     },
     "developed_ex_us": {
       "url": "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/Developed_ex_US_3_Factors_CSV.zip",
@@ -49,7 +53,9 @@
     "T5/T10/T20": "constant-maturity par bond bought at the prior month-end yield, repriced at this month-end yield with 1/12 year less to maturity, plus one month of coupon",
     "T20": "FRED DGS20; DGS30 where DGS20 was not published (1987-01 to 1993-09)",
     "INTL": "Ken French Developed ex US Mkt-RF + RF, USD; reference only",
-    "Y5/Y10/Y20": "month-end yields (decimals) used for the bond returns"
+    "Y5/Y10/Y20": "month-end yields (decimals) used for the bond returns",
+    "VOL1m_* / VOL3m_*": "annualized realized volatility over the last 21 / 63 trading days up to month end; stocks from Ken French daily factors, bonds from daily FRED yields (carry minus modified duration x yield change)",
+    "CORR3m_*": "realized correlation over the last 63 trading days up to month end"
   },
   "phases": {
     "recession": "FRED USREC = 1",
