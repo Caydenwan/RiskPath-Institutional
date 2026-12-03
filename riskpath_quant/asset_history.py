@@ -44,10 +44,11 @@ ROOT = Path(__file__).resolve().parents[1]
 FRED = 'https://fred.stlouisfed.org/graph/fredgraph.csv?id='
 SOURCES = {
     'us_factors': FRENCH + 'F-F_Research_Data_Factors_CSV.zip',
+    'us_factors_daily': FRENCH + 'F-F_Research_Data_Factors_daily_CSV.zip',
     'developed_ex_us': FRENCH + 'Developed_ex_US_3_Factors_CSV.zip',
     **{k: FRED + k for k in ('DGS5', 'DGS10', 'DGS20', 'DGS30', 'USREC', 'CPIAUCSL', 'FEDFUNDS')},
 }
-ZIPPED = ('us_factors', 'developed_ex_us')
+ZIPPED = ('us_factors', 'us_factors_daily', 'developed_ex_us')
 ASSETS = ['CASH', 'EQ', 'T5', 'T10', 'T20']
 FIRST = '1962-02-28'          # first month with a prior month-end daily yield
 
@@ -76,10 +77,75 @@ def build(texts: dict[str, str]) -> tuple[pd.DataFrame, pd.Series]:
     return out, t20_source
 
 
+def parse_french_daily(text: str) -> pd.DataFrame:
+    """First daily (YYYYMMDD) table of a Ken French CSV file, in decimals."""
+    lines = text.splitlines()
+    for i, line in enumerate(lines):
+        if not line.strip().startswith(','):
+            continue
+        header = [c.strip() for c in line.strip().split(',')[1:]]
+        rows = []
+        for row in lines[i + 1:]:
+            fields = [f.strip() for f in row.split(',')]
+            if not (fields[0].isdigit() and len(fields[0]) == 8):
+                break
+            rows.append(fields)
+        if rows:
+            idx = pd.to_datetime([r[0] for r in rows], format='%Y%m%d')
+            vals = [[float(v) for v in r[1:len(header) + 1]] for r in rows]
+            return pd.DataFrame(vals, index=idx, columns=header) / 100
+    raise ValueError('No daily YYYYMMDD table found')
+
+
+def daily_bond_returns(yld: pd.Series, maturity: float) -> pd.Series:
+    """Daily return of a constant-maturity par bond: carry minus modified duration x yield change."""
+    y = yld.shift(1)
+    duration = (1 - (1 + y / 2) ** (-2 * maturity)) / y
+    return (y / 252 - duration * yld.diff()).dropna()
+
+
+RISK_WINDOWS = {'1m': 21, '3m': 63}
+
+
+def realized_risk(texts: dict[str, str], y20_daily: pd.Series) -> pd.DataFrame:
+    """Realized volatility and correlation at each month end, from the trailing 21 / 63 trading days.
+
+    These are risk forecasts the model may use at the start of the next month: they only look back.
+    """
+    eq = parse_french_daily(texts['us_factors_daily'])
+    daily = pd.DataFrame({
+        'EQ': eq['Mkt-RF'] + eq['RF'],
+        'T5': daily_bond_returns(parse_fred(texts['DGS5']), 5.0),
+        'T10': daily_bond_returns(parse_fred(texts['DGS10']), 10.0),
+        'T20': daily_bond_returns(y20_daily, 20.0),
+    }).dropna()
+    month_ends = daily.groupby(daily.index.to_period('M')).apply(lambda g: g.index[-1])
+    rows = {}
+    for period, last in month_ends.items():
+        upto = daily.loc[:last]
+        row = {}
+        for tag, n in RISK_WINDOWS.items():
+            win = upto.iloc[-n:]
+            vol = win.std() * 252 ** .5
+            for a in daily.columns:
+                row[f'VOL{tag}_{a}'] = vol[a]
+            if tag == '3m':
+                c = win.corr()
+                for i, a in enumerate(daily.columns):
+                    for b in daily.columns[i + 1:]:
+                        row[f'CORR3m_{a}_{b}'] = c.loc[a, b]
+        rows[period.to_timestamp('M')] = row
+    return pd.DataFrame.from_dict(rows, orient='index')
+
+
 def main() -> None:
     raw = {name: download(url) for name, url in SOURCES.items()}
     texts = {k: unzip_first_csv(v) if k in ZIPPED else v.decode('utf-8') for k, v in raw.items()}
     history, t20_source = build(texts)
+    d20, d30 = parse_fred(texts['DGS20']), parse_fred(texts['DGS30'])
+    y20_daily = d20.reindex(d20.index.union(d30.index)).fillna(d30).dropna()
+    risk = realized_risk(texts, y20_daily).reindex(history.index)
+    history = history.join(risk.round(6))
 
     now = pd.Timestamp(datetime.now(timezone.utc).date())
     last_complete = (now.to_period('M') - 1).to_timestamp('M')
@@ -109,6 +175,10 @@ def main() -> None:
             'T20': 'FRED DGS20; DGS30 where DGS20 was not published (1987-01 to 1993-09)',
             'INTL': 'Ken French Developed ex US Mkt-RF + RF, USD; reference only',
             'Y5/Y10/Y20': 'month-end yields (decimals) used for the bond returns',
+            'VOL1m_* / VOL3m_*': 'annualized realized volatility over the last 21 / 63 trading days up to month end; '
+                                 'stocks from Ken French daily factors, bonds from daily FRED yields '
+                                 '(carry minus modified duration x yield change)',
+            'CORR3m_*': 'realized correlation over the last 63 trading days up to month end',
         },
         'phases': {
             'recession': 'FRED USREC = 1',
