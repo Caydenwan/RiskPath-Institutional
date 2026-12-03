@@ -1,0 +1,42 @@
+name: Asset-class history
+# Downloads public Ken French and FRED data and rebuilds the 1962+ monthly asset-class history
+# that the v3 model is estimated on. Commits the derived returns, phases and provenance.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 14 8 * *'   # monthly, after Ken French and FRED month-end updates
+  push:
+    paths:
+      - riskpath_quant/asset_history.py
+      - .github/workflows/asset-history.yml
+permissions:
+  contents: write
+concurrency:
+  group: asset-history-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r riskpath_quant/requirements.txt
+      - name: Build asset-class history from public sources
+        run: cd riskpath_quant && python asset_history.py
+      - name: Commit derived history
+        shell: bash
+        run: |
+          set -euo pipefail
+          git add riskpath_quant/data/asset_history.csv riskpath_quant/data/asset_phases.csv riskpath_quant/data/asset_history_provenance.json
+          if git diff --cached --quiet; then
+            echo 'No changes.'
+          else
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m 'Refresh asset-class history [skip ci]'
+            git pull --rebase
+            git push
+          fi
