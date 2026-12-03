@@ -39,14 +39,16 @@ OUT = ROOT / 'riskpath_quant' / 'long_history_outputs'
 START, DESIGN_END, HOLDOUT_START = '1965-01-31', '1999-12-31', '2000-01-31'
 CHOICE_LEVELS = [20, 30, 40, 50, 60, 70, 80]
 
-GRID = [Params(trend=t, bond_trend=bt, vol=v, tilt=tl)
-        for t, bt, v, tl in itertools.product(['none', 'tsmom12', 'sma10'], [True, False],
-                                              ['1m', '3m', 'blend'], [0.0, 0.2])
-        if not (t == 'none' and not bt)]
+# Round 1 (30 variants): trend x bond trend x vol window x tilt.
+# Round 2 (added after round 1, design period only): no risk scaling, and a 5-point no-trade band.
+GRID = [Params(trend=t, bond_trend=bt, vol=v, tilt=tl, band=bd)
+        for t, bt, v, tl, bd in itertools.product(['none', 'tsmom12', 'sma10'], [True, False],
+                                                  ['none', '1m', '3m', 'blend'], [0.0, 0.2], [0.0, 0.05])
+        if not (t == 'none' and not bt) and not (v == 'none' and (tl > 0 or t == 'none'))]
 COMPLEXITY = {'none': 0, 'tsmom12': 1, 'sma10': 1}
 
 # Frozen after the design stage. Do not edit after looking at the holdout.
-CHOSEN: dict | None = None
+CHOSEN: dict | None = {"trend": "tsmom12", "bond_trend": True, "vol": "blend", "tilt": 0.0, "corr_shrink": 0.5, "band": 0.0}
 
 
 def load() -> pd.DataFrame:
@@ -114,7 +116,7 @@ def design() -> None:
                      'm_cagr_60': float(t[t.level == 60].m_cagr.iloc[0]),
                      'b_cagr_60': float(t[t.level == 60].b_cagr.iloc[0]),
                      'turnover_60': float(t[t.level == 60].turnover.iloc[0]),
-                     'complexity': COMPLEXITY[p.trend] + (p.vol == 'blend') + (p.tilt > 0)})
+                     'complexity': COMPLEXITY[p.trend] + (p.vol != 'none') + (p.vol == 'blend') + (p.tilt > 0) + (p.band > 0)})
     d = pd.DataFrame(rows)
     eligible = d[d.dd_ok].sort_values(['sharpe_gain', 'complexity'], ascending=[False, True])
     pick = eligible.iloc[0] if len(eligible) else d.sort_values('sharpe_gain', ascending=False).iloc[0]
@@ -126,7 +128,7 @@ def design() -> None:
                                                          'turnover_60']].round(3).to_string(index=False))
     print('\nchosen on 1965-1999:', pick['label'])
     print(json.dumps({k: (bool(v) if isinstance(v, (np.bool_,)) else v) for k, v in pick.items()
-                      if k in ('trend', 'bond_trend', 'vol', 'tilt', 'corr_shrink')}, default=float))
+                      if k in ('trend', 'bond_trend', 'vol', 'tilt', 'corr_shrink', 'band')}, default=float))
 
 
 def holdout() -> None:

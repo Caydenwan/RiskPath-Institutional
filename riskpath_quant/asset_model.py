@@ -39,12 +39,14 @@ VOL_FLOOR = 0.01
 class Params:
     trend: str = 'tsmom12'      # 'none', 'tsmom12' (12m return vs cash), 'sma10' (price vs 10m average)
     bond_trend: bool = True     # apply the trend rule to Treasuries too
-    vol: str = '1m'             # '1m', '3m' or 'blend' realized-vol window
+    vol: str = '1m'             # 'none' (no risk scaling), '1m', '3m' or 'blend' realized-vol window
     tilt: float = 0.2           # how far the stock share may move from the benchmark's
     corr_shrink: float = 0.5    # shrink the 3-month correlation toward its long-run mean
+    band: float = 0.0           # skip a trade unless some weight moves by more than this
 
     def label(self) -> str:
-        return f'trend={self.trend}{"" if self.bond_trend else "(stocks only)"} vol={self.vol} tilt={self.tilt:g}'
+        return (f'trend={self.trend}{"" if self.bond_trend else "(stocks only)"} vol={self.vol} tilt={self.tilt:g}'
+                + (f' band={self.band:g}' if self.band else ''))
 
 
 def benchmark_weights(level: float) -> np.ndarray:
@@ -84,7 +86,9 @@ def trend_on(h: pd.DataFrame, p: Params) -> pd.DataFrame:
 
 def risk_forecast(h: pd.DataFrame, p: Params) -> tuple[pd.DataFrame, pd.Series]:
     """Annualized vol of EQ and T10 and their correlation, known at each month end."""
-    if p.vol == 'blend':
+    if p.vol == 'none':
+        vol = pd.DataFrame({a: h[f'VOL3m_{a}'] for a in RISKY})
+    elif p.vol == 'blend':
         vol = pd.DataFrame({a: .5 * h[f'VOL1m_{a}'] + .5 * h[f'VOL3m_{a}'] for a in RISKY})
     else:
         vol = pd.DataFrame({a: h[f'VOL{p.vol}_{a}'] for a in RISKY})
@@ -142,11 +146,15 @@ def run(h: pd.DataFrame, level: float, p: Params, start: str | None = None) -> p
     first = 1 if start is None else max(1, dates.searchsorted(pd.Timestamp(start)))
     for t in range(first, len(h)):
         s = dates[t - 1]                          # decide with data up to the prior month end
-        if np.isnan(tv.loc[s]) or vol.loc[s].isna().any() or np.isnan(rho.loc[s]):
+        if p.vol == 'none':
+            w = benchmark_weights(level) * on.loc[s].to_numpy()
+        elif np.isnan(tv.loc[s]) or vol.loc[s].isna().any() or np.isnan(rho.loc[s]):
             w = benchmark_weights(level)
         else:
             w = spend_budget(level, tv.loc[s], on.loc[s].to_numpy(), vol.loc[s, 'EQ'], vol.loc[s, 'T10'],
                              rho.loc[s], p.tilt)
+        if p.band and t > first and np.abs(w - w_prev).max() <= p.band and (w > 0).tolist() == (w_prev > 1e-9).tolist():
+            w = w_prev                               # inside the no-trade band: let it drift
         traded = np.abs(w - w_prev).sum()          # dollars of stocks and bonds bought or sold
         gross = w @ x[t] + (1 - w.sum()) * cash[t]
         net = gross - FEE / 12 - traded * TRADE_COST
@@ -163,6 +171,10 @@ def weights_now(h: pd.DataFrame, level: float, p: Params) -> dict:
     on = trend_on(h, p).iloc[-1].to_numpy()
     vol, rho = risk_forecast(h, p)
     tv = target_vol(h, level).iloc[-1]
+    if p.vol == 'none':
+        w = benchmark_weights(level) * on
+        return {'EQ': float(w[0]), 'T10': float(w[1]), 'CASH': float(1 - w.sum()),
+                'target_vol': float(tv), 'trend_on': dict(zip(RISKY, map(bool, on)))}
     w = spend_budget(level, tv, on, vol.iloc[-1]['EQ'], vol.iloc[-1]['T10'], rho.iloc[-1], p.tilt)
     return {'EQ': float(w[0]), 'T10': float(w[1]), 'CASH': float(1 - w.sum()),
             'target_vol': float(tv), 'trend_on': dict(zip(RISKY, map(bool, on)))}
