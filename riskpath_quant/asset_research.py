@@ -158,5 +158,69 @@ def holdout() -> None:
     print(pd.DataFrame(all_rows).round(3).to_string(index=False))
 
 
+CRISES = {   # peak-to-trough windows of the US stock market or of bonds
+    '1973-74 oil shock': ('1973-01-31', '1974-12-31'),
+    '1979-81 rate shock': ('1979-09-30', '1981-09-30'),
+    '1987 crash': ('1987-08-31', '1987-12-31'),
+    '2000-02 dot-com': ('2000-04-30', '2002-10-31'),
+    '2007-09 GFC': ('2007-11-30', '2009-03-31'),
+    '2020 COVID': ('2020-01-31', '2020-04-30'),
+    '2022 inflation': ('2022-01-31', '2022-10-31'),
+}
+
+
+def window_drawdown(r: pd.Series, lo: str, hi: str) -> float:
+    nav = np.r_[1., np.cumprod(1 + r.loc[lo:hi].to_numpy())]
+    return float((nav / np.maximum.accumulate(nav) - 1).min())
+
+
+def robustness() -> None:
+    """Checks run after the holdout, on the frozen model. None of them changes the model."""
+    h = load()
+    p = Params(**CHOSEN)
+    cash = h['CASH']
+    out = {}
+    tests = {'as chosen': (p, None), 'signals one month late': (Params(**{**CHOSEN, 'lag': 1}), None),
+             'trading cost x3 (30 bp)': (p, 0.003), 'trading cost x5 (50 bp)': (p, 0.005)}
+    rows = []
+    for name, (q, cost) in tests.items():
+        for lo, hi, per in [(START, DESIGN_END, 'design'), (HOLDOUT_START, None, 'holdout')]:
+            for lv in (40, 60, 80):
+                m = run(h, lv, q, start=START, **({} if cost is None else {'trade_cost': cost}))['ret'].loc[lo:hi]
+                b = bench_returns(h, lv).loc[m.index]
+                sm, sb = stats(m, cash), stats(b, cash)
+                rows.append({'test': name, 'period': per, 'level': lv, 'sharpe_gain': sm['sharpe'] - sb['sharpe'],
+                             'cagr_gain': sm['cagr'] - sb['cagr'], 'dd_gain': sm['max_drawdown'] - sb['max_drawdown']})
+    out['robustness'] = rows
+    # decade by decade, level 60
+    m = run(h, 60, p, start=START)['ret']
+    b = bench_returns(h, 60).loc[m.index]
+    dec = []
+    for y0 in range(1965, 2030, 10):
+        lo, hi = f'{y0}-01-31', f'{y0 + 9}-12-31'
+        if len(m.loc[lo:hi]) < 24:
+            continue
+        sm, sb = stats(m.loc[lo:hi], cash), stats(b.loc[lo:hi], cash)
+        dec.append({'decade': f'{y0}-{min(y0 + 9, m.index[-1].year)}', 'm_cagr': sm['cagr'], 'b_cagr': sb['cagr'],
+                    'm_sharpe': sm['sharpe'], 'b_sharpe': sb['sharpe'], 'm_dd': sm['max_drawdown'], 'b_dd': sb['max_drawdown']})
+    out['decades_level60'] = dec
+    out['crises_level60'] = [{'crisis': k, 'model': window_drawdown(m, *v), 'bench': window_drawdown(b, *v)} for k, v in CRISES.items()]
+    # equal realized risk: for each benchmark level, the model level whose full-period vol is closest from below
+    eq = []
+    vols = {lv: stats(run(h, lv, p, start=START)['ret'], cash) for lv in LEVELS}
+    for lv in (40, 60, 80):
+        bs = stats(bench_returns(h, lv).loc[START:], cash)
+        ml = max((l for l in LEVELS if vols[l]['vol'] <= bs['vol'] + 1e-9), default=0)
+        eq.append({'bench_level': lv, 'model_level': ml, 'bench': bs, 'model': vols[ml]})
+    out['equal_risk_full'] = eq
+    (OUT / 'v3_robustness.json').write_text(json.dumps(out, indent=1, default=float) + '\n')
+    pd.set_option('display.width', 200)
+    print(pd.DataFrame(rows).round(3).to_string(index=False))
+    print(pd.DataFrame(dec).round(3).to_string(index=False))
+    print(pd.DataFrame(out['crises_level60']).round(3).to_string(index=False))
+    for e in eq:
+        print(e['bench_level'], '->', e['model_level'], {k: round(v, 3) for k, v in e['model'].items()}, {k: round(v, 3) for k, v in e['bench'].items()})
+
+
 if __name__ == '__main__':
-    {'design': design, 'holdout': holdout}[sys.argv[1] if len(sys.argv) > 1 else 'design']()
+    {'design': design, 'holdout': holdout, 'robustness': robustness}[sys.argv[1] if len(sys.argv) > 1 else 'design']()

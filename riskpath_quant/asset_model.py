@@ -43,6 +43,7 @@ class Params:
     tilt: float = 0.2           # how far the stock share may move from the benchmark's
     corr_shrink: float = 0.5    # shrink the 3-month correlation toward its long-run mean
     band: float = 0.0           # skip a trade unless some weight moves by more than this
+    lag: int = 0                # robustness only: act on signals this many months late
 
     def label(self) -> str:
         return (f'trend={self.trend}{"" if self.bond_trend else "(stocks only)"} vol={self.vol} tilt={self.tilt:g}'
@@ -134,7 +135,8 @@ def target_vol(h: pd.DataFrame, level: float, min_months: int = 36) -> pd.Series
     return (r.expanding(min_periods=min_months).std() * 12 ** .5)
 
 
-def run(h: pd.DataFrame, level: float, p: Params, start: str | None = None) -> pd.DataFrame:
+def run(h: pd.DataFrame, level: float, p: Params, start: str | None = None,
+        trade_cost: float = TRADE_COST) -> pd.DataFrame:
     """Walk forward. Row t holds the weights chosen at the end of month t-1 and month t's return."""
     on = trend_on(h, p)
     vol, rho = risk_forecast(h, p)
@@ -145,7 +147,7 @@ def run(h: pd.DataFrame, level: float, p: Params, start: str | None = None) -> p
     dates = h.index
     first = 1 if start is None else max(1, dates.searchsorted(pd.Timestamp(start)))
     for t in range(first, len(h)):
-        s = dates[t - 1]                          # decide with data up to the prior month end
+        s = dates[max(t - 1 - p.lag, 0)]          # decide with data up to the prior month end
         if p.vol == 'none':
             w = benchmark_weights(level) * on.loc[s].to_numpy()
         elif np.isnan(tv.loc[s]) or vol.loc[s].isna().any() or np.isnan(rho.loc[s]):
@@ -157,7 +159,7 @@ def run(h: pd.DataFrame, level: float, p: Params, start: str | None = None) -> p
             w = w_prev                               # inside the no-trade band: let it drift
         traded = np.abs(w - w_prev).sum()          # dollars of stocks and bonds bought or sold
         gross = w @ x[t] + (1 - w.sum()) * cash[t]
-        net = gross - FEE / 12 - traded * TRADE_COST
+        net = gross - FEE / 12 - traded * trade_cost
         rows.append((dates[t], net, traded, w[0], w[1]))
         drift = np.r_[w * (1 + x[t]), (1 - w.sum()) * (1 + cash[t])] / (1 + gross)
         w_prev = drift[:2]
