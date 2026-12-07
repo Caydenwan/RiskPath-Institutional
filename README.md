@@ -1,20 +1,92 @@
 # RiskPath
 
-**A diversified portfolio of 28 real ETFs, sized for a saver's goal, tested out of sample on 36 years of data.**
+**A risk budget per level, spent on US stocks and Treasuries, with T-bills when a trend breaks. Built on 60 years of real index data, chosen on 1965-1999, tested untouched on 2000-2026.**
 
 [Overview](https://riskpath-workbench.vercel.app/) · [Plan](https://riskpath-workbench.vercel.app/?view=plan) · [Model](https://riskpath-workbench.vercel.app/?view=model) · [Numerical tests](https://github.com/Caydenwan/RiskPath-Institutional/actions/workflows/riskpath-regression.yml)
 
 ## What it does
 
-A saver enters what they have, what they can save each month, a goal and a horizon. RiskPath shows the chance of reaching the goal at eleven risk levels, suggests the safest level that gets there without a fall bigger than they can live with, and lists exactly which ETFs to buy and how many dollars go into each one.
+A saver enters what they have, what they can save each month, a goal and a horizon. RiskPath shows the chance of reaching the goal at eleven risk levels, suggests the safest level that gets there without a fall bigger than they can live with, and lists what to hold this month (VTI, IEF, BIL) and how many dollars go into each.
 
 | Page | What you get |
 |---|---|
-| **Plan** | Odds at every risk level, suggested level, ways to close a gap (save more, wait longer, more risk), what-if by monthly saving, stress tests, buy orders. Computed instantly in the browser. |
-| **Model** | For any risk level and amount: every ETF with weight, dollars, what it holds and why it is there; sunburst, risk vs money, walk-forward growth with zoom, crises, economic phases per ETF, forecast range, stress tests, method and data quality. |
+| **Plan** | Odds at every risk level, suggested level, ways to close a gap, what-if by monthly saving and horizon, stress tests, buy orders. Computed instantly in the browser. |
+| **Model** | This month's mix and the signal behind each position, how the model moved since 1965, walk-forward record against the same-level benchmark, crises, economic regimes, forecast range, and the full research record. |
 | **Holdings** | Enter your positions and see drift from the saved target. Stays in your browser. |
 
-## Data
+## Data: real index history, nothing backfilled
+
+| Asset | Source | Fund |
+|---|---|---|
+| US stocks | Ken French Data Library market return (CRSP), monthly and daily | VTI |
+| 10-year Treasuries | Par bond rolled monthly at FRED daily month-end yields (DGS10) | IEF |
+| T-bills | Ken French one-month rate | BIL |
+
+Monthly, February 1962 to the latest month ([asset_history.py](riskpath_quant/asset_history.py), [asset_history.csv](riskpath_quant/data/asset_history.csv)). Bond returns use month-end daily yields, not FRED's monthly averages, which would smooth returns and flatter a trend rule. Realized volatility and the stock-bond correlation at each month end come from the last 21 and 63 trading days of daily data. 5, 20-year Treasuries and developed ex-US stocks are built too, for reference.
+
+This replaces v2's 28 ETFs, where 47% of fund-months were a factor model's estimate because funds like DBMF (2019) and KMLM (2021) are young (see [v2](#v2-retired-28-etf-black-litterman-model)).
+
+## Model
+
+Code: [asset_model.py](riskpath_quant/asset_model.py). Every decision at a month end uses only data up to that month end.
+
+1. **Benchmark and risk budget.** Level L is compared with L% stocks and (100 - L)% 10-year Treasuries, rebalanced monthly (level 60 is the classic 60/40). The level's risk budget is that mix's volatility on all history up to the prior month.
+2. **Trend.** Stocks and Treasuries are each held only while their trailing 12-month return beats T-bills (time-series momentum, Moskowitz, Ooi and Pedersen 2012). Otherwise the weight goes to T-bills.
+3. **Risk forecast.** Volatility is the average of 1-month and 3-month realized daily volatility; the correlation is the 3-month realized correlation shrunk 50% toward its long-run mean. If the forecast risk of the mix is above the budget, the mix is scaled down and the rest held in T-bills. No leverage, no shorting.
+4. **Costs.** 10 bp a year in fund fees and 10 bp per dollar traded, for model and benchmark alike.
+
+## How the rules were chosen
+
+The protocol ([asset_research.py](riskpath_quant/asset_research.py)) was committed before any result was seen.
+
+* **Design period, 1965-1999.** 68 variants in two rounds (trend rule: none, 12-month momentum, 10-month moving average; trend on bonds or stocks only; 1-month, 3-month or blended volatility, or none; stock share fixed or allowed to tilt 20 points; a 5-point no-trade band) scored there only ([v3_design_grid.csv](riskpath_quant/long_history_outputs/v3_design_grid.csv)).
+* **Choice rule.** Highest average Sharpe gain over the same-level benchmark across levels 20 to 80, with no deeper max drawdown at any of them; ties to the simpler variant. Chosen: 12-month momentum on both assets, blended volatility, no tilt.
+* **Holdout, 2000 to today.** Run once, after the choice was frozen. All 68 variants are also scored there for transparency ([v3_research.json](riskpath_quant/long_history_outputs/v3_research.json)); all 68 beat their benchmark's Sharpe ratio, so the result does not hinge on the variant chosen.
+
+## Results
+
+<!-- v3 results: rebuilt monthly by asset_research.py; numbers below as of September 2026 -->
+
+**Holdout, January 2000 to September 2026** (never used to choose anything)
+
+| Level | Return | Benchmark | Volatility | Benchmark | Sharpe | Benchmark | Biggest fall | Benchmark |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 20 | 4.3% | 4.7% | 4.8% | 6.3% | 0.49 | 0.46 | -6.4% | -19.0% |
+| 40 | 5.4% | 5.8% | 5.5% | 7.1% | 0.65 | 0.57 | -6.3% | -20.0% |
+| 60 | 6.6% | 6.8% | 7.0% | 9.4% | 0.68 | 0.55 | -9.4% | -28.9% |
+| 80 | 7.6% | 7.7% | 8.9% | 12.3% | 0.66 | 0.51 | -14.8% | -40.5% |
+| 100 | 8.6% | 8.4% | 10.9% | 15.6% | 0.64 | 0.47 | -22.2% | -50.4% |
+
+**Full record, January 1965 to September 2026**
+
+| Level | Return | Benchmark | Volatility | Benchmark | Sharpe | Benchmark | Biggest fall | Benchmark |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 20 | 7.0% | 6.9% | 5.2% | 7.4% | 0.49 | 0.35 | -6.7% | -19.0% |
+| 40 | 8.0% | 8.0% | 6.0% | 8.2% | 0.58 | 0.44 | -9.2% | -20.9% |
+| 60 | 8.9% | 9.0% | 7.6% | 10.2% | 0.59 | 0.47 | -14.3% | -30.4% |
+| 80 | 9.7% | 9.8% | 9.5% | 12.7% | 0.57 | 0.46 | -19.3% | -40.5% |
+| 100 | 10.4% | 10.6% | 11.5% | 15.6% | 0.55 | 0.45 | -24.2% | -50.4% |
+
+**Crises, level 60 vs 60/40, peak to trough:** 1973-74 -4.0% vs -30.4%; 1979-81 -6.5% vs -10.3%; 1987 -14.3% vs -17.4%; 2000-02 -7.3% vs -21.0%; 2007-09 -5.1% vs -28.9%; 2020 -8.5% vs -9.4%; 2022 -7.4% vs -21.6%.
+
+**At equal realized risk** (1965 on), model level 80 has 9.5% volatility against 10.2% for 60/40, and earns 9.7% a year against 9.0%, with a -19.3% worst fall against -30.4%.
+
+### Honest reading
+
+* The model earns about the benchmark's return with about a quarter less volatility, so its Sharpe ratio is higher at every level from 10 to 100 in the holdout (level 0 is slightly lower: 0.22 vs 0.24) and its worst falls are a third to a half of the benchmark's.
+* The Sharpe gain is not statistically significant on its own: one-sided stationary-bootstrap p-values are 0.24 to 0.35 in the holdout and 0.09 to 0.17 over the full record. The drawdown reduction is large and shows up in every crisis.
+* It has losing stretches. By decade at level 60 it lost to 60/40 in 1975-1994 and in 2015-2024, when markets fell and rebounded within months and the trend rule sold near the bottom.
+* It needs to act on time. With signals followed a full month late, the design-period gain turns negative (-0.06 Sharpe at level 60), though the holdout stays positive (+0.06). Tripling trading costs to 30 bp keeps the gain (+0.08 in both periods).
+* It trades about 1.6 times the portfolio a year, mostly small risk adjustments. In a taxable account that creates taxable gains.
+* Forecast calibration: each January since 1975 the level-50 model gave a 90% range for the next 12 months from its record to that date. 5 of 51 years fell outside, all above the range, about the 5 expected.
+
+**Live record.** From October 2026, each month's positions for every level are appended to [v3_signal_log.csv](riskpath_quant/data/v3_signal_log.csv) and never rewritten.
+
+## v2 (retired): 28-ETF Black-Litterman model
+
+Kept in the repository for the record ([etf_model.py](riskpath_quant/etf_model.py), [etf_site.py](riskpath_quant/etf_site.py)). Why it was replaced: at risk level 50 it held only 43% stocks yet had more volatility (9.7%) and a deeper fall (-33.5%) than a 60/40 (9.3%, -28.7%), because REITs, BDCs, listed private equity and high yield fell with stocks in 2008; its Sharpe fell as the risk level rose; six diversifier ETFs never received a weight; its forecast ranges missed 6 of 30 years; and 47% of its history was backfilled.
+
+### Data (v2)
 
 | | |
 |---|---|
@@ -25,7 +97,7 @@ A saver enters what they have, what they can save each month, a goal and a horiz
 | Licensing | Raw prices stay in `private_data/` (git-ignored) under the data provider's terms. Only derived results are committed: weights, statistics, portfolio-level track records and simulated wealth multipliers. |
 | Economic phases | FRED: NBER recessions, CPI inflation of 4% or more, Fed funds up or down 1 point or more over 12 months, US stocks 20% or more below their high ([long_history_data.py](riskpath_quant/long_history_data.py)) |
 
-## Model
+### Model (v2)
 
 Code: [etf_model.py](riskpath_quant/etf_model.py).
 
@@ -43,7 +115,7 @@ Code: [etf_model.py](riskpath_quant/etf_model.py).
 4. **Optimization.** Mean-variance inside the guard rails. Risk aversion per level is set so that, with no views, the optimum has the reference mix's volatility: `lambda = delta * vol(w_ref) / vol(w_level)`. Positions under 2% are dropped.
 5. **Simulation.** 500 futures per level from 6-month blocks of the whole history, with each ETF's average moved to its expected return (history gives the shape, the model gives the level), 15 bp a year of costs. The same draws are used for every level. Stress tests open each future with real months from one economic phase. The browser gets `A` (growth of $1 today) and `B` (value of $1 saved monthly) per path and year, so any plan is `initial * A + monthly * B`, computed instantly with no raw returns shipped.
 
-## Results (walk-forward from Jul 1995, quarterly re-fit on past data only, 15 bp per unit traded)
+### Results (v2, walk-forward from Jul 1995, quarterly re-fit on past data only, 15 bp per unit traded)
 
 | Portfolio | Return a year | Volatility | Sharpe | Biggest fall | Avg in stocks |
 |---|---:|---:|---:|---:|---:|
@@ -57,7 +129,7 @@ Honest reading: US stocks and Treasuries were the best stock and bond assets of 
 
 **Forecast calibration.** Each January from 1996 the level-50 model (data to that date only) gave a 90% range for the next 12 months. 6 of 30 years fell outside (below: 2001, 2008, 2022; above: 2003, 2009, 2019), against about 3 expected. Block resampling understates how crises cluster; this is the main open modeling task.
 
-## Supporting study: five TSP funds
+### Supporting study: five TSP funds
 
 The earlier version of RiskPath used the five Thrift Savings Plan funds. That study is kept because it validates the Black-Litterman estimator on a fully public dataset. Report: [long_history_research.md](riskpath_quant/long_history_outputs/long_history_research.md).
 
@@ -124,29 +196,28 @@ Full tables, crisis drawdowns and current allocations: [long_history_research.md
 
 ```bash
 cd riskpath_quant
-python -m pip install -r requirements.txt matplotlib yfinance
-python -m pytest -q          # numerical tests (synthetic data only)
-python etf_data.py           # ETF prices (private) and public factors
-python backfill.py           # factor backfill to 1990
-python etf_site.py           # web/data/site.json and web/data/paths.bin
+python -m pip install -r requirements.txt
+python -m pytest -q                  # numerical tests
+python asset_history.py              # public data: Ken French and FRED (needs internet)
+python asset_research.py design      # the design-stage grid, 1965-1999 only
+python asset_research.py holdout     # the frozen choice on 2000+, plus every variant
+python asset_research.py robustness  # late signals, higher costs, decades, crises, equal risk
+python asset_site.py                 # web/data/site.json and web/data/paths.bin
 ```
 
-GitHub Actions runs these monthly ([etf-data.yml](.github/workflows/etf-data.yml)) and commits only derived files.
+GitHub Actions rebuilds the data, the holdout and the website monthly ([asset-history.yml](.github/workflows/asset-history.yml)).
 
 | File | Purpose |
 |---|---|
-| [etf_data.py](riskpath_quant/etf_data.py) | ETF price download (private) and public factor library |
-| [backfill.py](riskpath_quant/backfill.py) | Factor-model backfill with residual bootstrap, fit table |
-| [etf_model.py](riskpath_quant/etf_model.py) | Black-Litterman returns, guard rails, allocation |
-| [etf_site.py](riskpath_quant/etf_site.py) | Walk-forward, crises, phases, calibration, simulated wealth tables for the site |
-| [etf_universe.py](riskpath_quant/etf_universe.py) | What each ETF holds and why the model might own it |
-| [scenarios.py](riskpath_quant/scenarios.py) | Economic phases and phase-drawn stress paths |
-| [estimation.py](riskpath_quant/estimation.py) | Window blend, correlation shrinkage, Black-Litterman |
-| [long_history_data.py](riskpath_quant/long_history_data.py), [long_history_study.py](riskpath_quant/long_history_study.py) | TSP supporting study |
+| [asset_history.py](riskpath_quant/asset_history.py) | Monthly returns and daily realized risk from Ken French and FRED |
+| [asset_model.py](riskpath_quant/asset_model.py) | Risk budget, trend, risk forecast, allocation, walk-forward |
+| [asset_research.py](riskpath_quant/asset_research.py) | Protocol, design grid, holdout, bootstrap p-values, robustness |
+| [asset_site.py](riskpath_quant/asset_site.py) | Website data, simulated futures, calibration, signal log |
+| [test_asset_model.py](riskpath_quant/test_asset_model.py) | No look-ahead, valid weights, budget respected |
 | [web/](web/) | Website (`index.html`, `app.js`, `styles.css`, vendored ECharts) |
 
 ## Limitations
 
-Backfilled months are estimates; weak fits (gold, commodities, managed futures) are rough. Monthly data hides intramonth falls. The reference mixes, delta and the guard rails are judgment calls, and the risk levels are illustrative, not a suitability assessment. Calibration uses few, overlapping origins. Nothing here is investment advice.
+Two risky assets only: no international stocks before 1990, no commodities or gold with free long history. US stocks and Treasuries had an unusually good century, for model and benchmark alike. Monthly decisions miss intramonth falls (1987 is the model's worst crisis). The rule assumes trading at the month-end close on month-end data; in practice one trades a day later. Simulated futures resample the model's own record, so they assume the future looks like 1965-2026. Risk levels are illustrative, not a suitability assessment. Nothing here is investment advice.
 
 **Author:** Yunhao (Cayden) Wan

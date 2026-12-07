@@ -1,20 +1,10 @@
 name: ETF data and site build
 # Downloads ETF prices (kept private, never committed) and public factors, rebuilds the
 # factor backfill and the website data, and commits only derived results.
+# Retired with the v2 model (see README). Manual runs only; it writes legacy outputs and must not
+# overwrite the v3 website data, so the site step is skipped.
 on:
   workflow_dispatch:
-  schedule:
-    - cron: '41 15 9 * *'   # monthly
-  push:
-    paths:
-      - riskpath_quant/etf_data.py
-      - riskpath_quant/backfill.py
-      - riskpath_quant/etf_site.py
-      - riskpath_quant/etf_universe.py
-      - riskpath_quant/etf_model.py
-      - riskpath_quant/personal.py
-      - riskpath_quant/estimation.py
-      - .github/workflows/etf-data.yml
 permissions:
   contents: write
 concurrency:
@@ -34,8 +24,8 @@ jobs:
         run: cd riskpath_quant && python etf_data.py
       - name: Backfill each ETF to 1990 with a factor model (private), publish fit table
         run: cd riskpath_quant && python backfill.py
-      - name: Precompute the website (weights, track record, simulated wealth tables)
-        run: cd riskpath_quant && python etf_site.py
+      - name: Precompute the legacy v2 site data into a scratch folder
+        run: cd riskpath_quant && RISKPATH_SITE_OUT=/tmp/v2-site python etf_site.py
       - name: Check no raw prices are staged
         run: test -z "$(git status --porcelain riskpath_quant/private_data)"
       - name: Commit derived results only
@@ -43,7 +33,7 @@ jobs:
         run: |
           set -euo pipefail
           git add riskpath_quant/data/factors.csv riskpath_quant/long_history_outputs/etf_coverage.csv \
-                  riskpath_quant/long_history_outputs/etf_backfill.csv web/data/site.json web/data/paths.bin
+                  riskpath_quant/long_history_outputs/etf_backfill.csv
           if git diff --cached --quiet; then
             echo 'No changes.'
           else
