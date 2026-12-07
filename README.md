@@ -2,7 +2,14 @@
 
 **A risk budget per level, spent on US stocks and Treasuries, with T-bills when a trend breaks. Built on 60 years of real index data, chosen on 1965-1999, tested untouched on 2000-2026.**
 
-[Overview](https://riskpath-workbench.vercel.app/) · [Plan](https://riskpath-workbench.vercel.app/?view=plan) · [Model](https://riskpath-workbench.vercel.app/?view=model) · [Numerical tests](https://github.com/Caydenwan/RiskPath-Institutional/actions/workflows/riskpath-regression.yml)
+[Overview](https://riskpath-workbench.vercel.app/) · [Plan](https://riskpath-workbench.vercel.app/?view=plan) · [Model](https://riskpath-workbench.vercel.app/?view=model) · **[Factsheet (PDF)](reports/RiskPath_Factsheet.pdf)** · **[Research paper (PDF)](reports/RiskPath_Research_Paper.pdf)** · [Numerical tests](https://github.com/Caydenwan/RiskPath-Institutional/actions/workflows/riskpath-regression.yml)
+
+## Reports
+
+* [RiskPath_Factsheet.pdf](reports/RiskPath_Factsheet.pdf): two-page fund-style factsheet for risk level 60 against a 60/40 portfolio (periods, growth, drawdowns, calendar years, crises, positions, risk statistics).
+* [RiskPath_Research_Paper.pdf](reports/RiskPath_Research_Paper.pdf): five-page paper on the data, rules, pre-committed protocol, holdout, every variant tried, robustness and limitations.
+
+Both are built from the repository's data by [reports/riskpath/build.py](reports/riskpath/build.py) (`pip install matplotlib playwright && playwright install chromium`, then `python reports/riskpath/build.py`).
 
 ## What it does
 
@@ -31,7 +38,7 @@ This replaces v2's 28 ETFs, where 47% of fund-months were a factor model's estim
 Code: [asset_model.py](riskpath_quant/asset_model.py). Every decision at a month end uses only data up to that month end.
 
 1. **Benchmark and risk budget.** Level L is compared with L% stocks and (100 - L)% 10-year Treasuries, rebalanced monthly (level 60 is the classic 60/40). The level's risk budget is that mix's volatility on all history up to the prior month.
-2. **Trend.** Stocks and Treasuries are each held only while their trailing 12-month return beats T-bills (time-series momentum, Moskowitz, Ooi and Pedersen 2012). Otherwise the weight goes to T-bills.
+2. **Trend.** Stocks and Treasuries are each held only while their trailing 12-month return beats T-bills (time-series momentum, Moskowitz, Ooi and Pedersen 2012). Otherwise it is not held. If stocks fail and Treasuries pass, the Treasury weight may rise up to the whole portfolio as long as its forecast volatility stays within the budget; if Treasuries fail, stocks stay at most at their benchmark weight and the rest goes to T-bills.
 3. **Risk forecast.** Volatility is the average of 1-month and 3-month realized daily volatility; the correlation is the 3-month realized correlation shrunk 50% toward its long-run mean. If the forecast risk of the mix is above the budget, the mix is scaled down and the rest held in T-bills. No leverage, no shorting.
 4. **Costs.** 10 bp a year in fund fees and 10 bp per dollar traded, for model and benchmark alike.
 

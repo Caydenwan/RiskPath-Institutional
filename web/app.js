@@ -603,7 +603,7 @@ function methodHtml() {
     <ol>
       <li><b>Benchmark and risk budget.</b> Level L is compared with L% US stocks and (100 - L)% 10-year Treasuries, rebalanced monthly. Its risk budget is that mix's
         volatility measured on all history up to the prior month.</li>
-      <li><b>Trend.</b> Stocks and Treasuries are each held only while their trailing 12-month return beats T-bills (Moskowitz, Ooi and Pedersen 2012). Otherwise their weight goes to T-bills.</li>
+      <li><b>Trend.</b> Stocks and Treasuries are each held only while their trailing 12-month return beats T-bills (Moskowitz, Ooi and Pedersen 2012). Otherwise it is not held: if stocks fail and Treasuries pass, Treasuries may fill the portfolio up to the risk budget; if Treasuries fail, stocks stay at most at their benchmark weight and the rest goes to T-bills.</li>
       <li><b>Risk forecast.</b> Volatility is the average of the last one and three months of daily returns; the stock-bond correlation uses three months, shrunk ${pct(md.corr_shrink, 0)} toward its long-run average.
         If the forecast risk of the mix exceeds the budget, it is scaled down and the rest held in T-bills. No borrowing, no shorting.</li>
       <li><b>Costs.</b> ${Math.round(md.fee * 1e4)} bp a year in fund fees and ${Math.round(md.trade_cost * 1e4)} bp per dollar traded, charged to model and benchmark alike.</li>
