@@ -1,0 +1,22 @@
+.band { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #191919; padding-bottom: 6px; margin-bottom: 10px; }
+.kicker { font-size: 7.4pt; text-transform: uppercase; letter-spacing: .05em; color: #257de0; font-weight: 600; }
+.band h1 { margin: 2px 0 2px; font-size: 17pt; }
+.sub2 { font-size: 8pt; color: #666; }
+.bandright { font-size: 7.4pt; color: #666; text-align: right; line-height: 1.5; }
+.fsgrid { display: grid; grid-template-columns: 2.45in 1fr; gap: 16px; }
+aside { background: #f6f7f9; padding: 6px 10px 8px; }
+aside h3:first-child { margin-top: 2px; }
+table.kv { width: 100%; border-collapse: collapse; font-size: 7.8pt; }
+table.kv td { padding: 2px 0; border-bottom: 1px solid #e3e3e8; vertical-align: top; }
+table.kv td:first-child { color: #666; width: 42%; padding-right: 6px; }
+tr.hl td { background: #eef4fd; }
+.pos { color: #1b6b2a; } .neg { color: #b3261e; }
+table.cal td, table.cal th { padding: 2px 3px; font-size: 7.4pt; }
+.fs2 { break-before: page; }
+.disc { margin-top: 8px; font-size: 6.9pt; color: #666; border-top: 1px solid #d6d6db; padding-top: 5px; line-height: 1.4; }
+body.paper { font-size: 9pt; line-height: 1.48; }
+.ptitle h1 { font-size: 15.5pt; line-height: 1.25; margin-bottom: 4px; }
+.author { color: #666; font-size: 8.4pt; margin-bottom: 8px; }
+.abstract { background: #f6f7f9; padding: 8px 12px; border-left: 3px solid #257de0; font-size: 8.6pt; margin-bottom: 4px; }
+ol.refs li { font-size: 8pt; margin-bottom: 2px; }
+code { font-size: 8pt; background: #f1f1f4; padding: 0 3px; border-radius: 2px; }

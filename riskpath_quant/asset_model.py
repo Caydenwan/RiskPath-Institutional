@@ -13,7 +13,9 @@ The model, at the start of each month, using only information available at the p
 2. Risk forecast. Volatilities and the stock-bond correlation come from realized daily returns
    over the last one or three months. Daily data make the forecast fast enough to matter.
 3. Trend. An asset is held only while its trailing 12-month return beats cash (time-series
-   momentum; Moskowitz, Ooi and Pedersen 2012). Otherwise its weight goes to T-bills.
+   momentum; Moskowitz, Ooi and Pedersen 2012). If stocks fail and Treasuries pass, Treasuries may
+   fill the portfolio up to the risk budget; if Treasuries fail, stocks stay at most at their benchmark
+   weight and the rest goes to T-bills (see spend_budget).
 4. Spending the budget. Start from the benchmark's stock share. If forecast risk is below the
    budget, move up to TILT (20 points) from bonds to stocks; if above, move up to TILT the other
    way, then hold T-bills for the rest. Never borrow, never short.
