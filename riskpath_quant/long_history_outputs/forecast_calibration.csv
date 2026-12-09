@@ -1,5 +1,5 @@
 horizon_years,training,origins,inside_5_95,below_5th,above_95th,median_band_width
 1,Last 81 months only,26,0.846154,0.115385,0.038462,0.281480
-1,All history to date (up to 240 months),26,0.769231,0.192308,0.038462,0.286096
-3,Last 81 months only,24,0.875000,0.125000,0.000000,0.555234
-3,All history to date (up to 240 months),24,0.875000,0.125000,0.000000,0.582149
+1,All history to date (up to 240 months),26,0.769231,0.192308,0.038462,0.286160
+3,Last 81 months only,24,0.875000,0.125000,0.000000,0.555221
+3,All history to date (up to 240 months),24,0.875000,0.125000,0.000000,0.582070

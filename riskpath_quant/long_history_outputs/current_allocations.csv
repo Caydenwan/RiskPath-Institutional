@@ -1,7 +1,7 @@
 score,model,TSP_G,TSP_F,TSP_C,TSP_S,TSP_I
-30,"Previous model, last 81 months",0.974717,0.000000,0.020239,0.000000,0.005044
-30,"Black-Litterman, full history",0.668772,0.000000,0.263161,0.046094,0.021974
-50,"Previous model, last 81 months",0.900618,0.000000,0.071559,0.000000,0.027823
-50,"Black-Litterman, full history",0.447298,0.000000,0.437762,0.076433,0.038506
-70,"Previous model, last 81 months",0.550038,0.000000,0.314367,0.000000,0.135596
-70,"Black-Litterman, full history",0.240014,0.000000,0.550000,0.133878,0.076108
+30,"Previous model, last 81 months",0.974806,0.000000,0.019229,0.000000,0.005965
+30,"Black-Litterman, full history",0.672628,0.000000,0.259131,0.046386,0.021855
+50,"Previous model, last 81 months",0.901358,0.000000,0.068620,0.000000,0.030022
+50,"Black-Litterman, full history",0.453776,0.000000,0.431023,0.077095,0.038105
+70,"Previous model, last 81 months",0.553739,0.000000,0.302379,0.000000,0.143882
+70,"Black-Litterman, full history",0.246927,0.000000,0.550000,0.130527,0.072547

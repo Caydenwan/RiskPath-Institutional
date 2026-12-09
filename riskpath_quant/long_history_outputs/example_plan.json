@@ -9,50 +9,50 @@
     "risk_limit": 10,
     "confidence": 80
   },
-  "as_of": "2026-10-01",
+  "as_of": "2026-11-01",
   "target_nominal": 320021.13604908914,
   "current": {
     "kind": null,
     "monthly": 500.0,
     "years": 10,
-    "success": 0.4635,
+    "success": 0.4185,
     "risk": 0.039,
-    "median": 314776.38208074047,
+    "median": 310227.78488651407,
     "verified": false
   },
   "weights": {
-    "TSP_G": 0.5580349810645677,
-    "TSP_F": 2.1535918563058996e-17,
-    "TSP_C": 0.35046147449848336,
-    "TSP_S": 0.061263712578440994,
-    "TSP_I": 0.03023983185850796
+    "TSP_G": 0.563202214269097,
+    "TSP_F": 5.745077550128531e-18,
+    "TSP_C": 0.3450770218184383,
+    "TSP_S": 0.06174058623891056,
+    "TSP_I": 0.029980177673554115
   },
   "alternatives": [
     {
       "kind": "contribution",
       "monthly": 850.0,
       "years": 10,
-      "success": 0.853,
+      "success": 0.847,
       "risk": 0.039,
-      "median": 379483.8739625455,
+      "median": 374308.0451847706,
       "verified": true
     },
     {
       "kind": "timeline",
       "monthly": 500.0,
       "years": 13,
-      "success": 0.846,
+      "success": 0.8445,
       "risk": 0.052,
-      "median": 420725.1142728293,
+      "median": 414613.6053216113,
       "verified": true
     },
     {
       "kind": "combined",
-      "monthly": 750.0,
+      "monthly": 700.0,
       "years": 11,
-      "success": 0.88,
-      "risk": 0.0445,
-      "median": 400291.96048013336,
+      "success": 0.83,
+      "risk": 0.044,
+      "median": 385619.47940421046,
       "verified": true
     }
   ]

@@ -1,13 +1,13 @@
 {
-  "retrieved_at_utc": "2026-11-30T22:56:23+00:00",
+  "retrieved_at_utc": "2026-12-09T00:48:01+00:00",
   "first_month": "1990-07-31",
-  "last_month": "2026-09-30",
-  "months": 435,
+  "last_month": "2026-10-31",
+  "months": 436,
   "published_tsp_months": 81,
   "sources": {
     "us_factors": {
       "url": "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/F-F_Research_Data_Factors_CSV.zip",
-      "sha256": "b03d39e4bb253dda0f14893db3b78e64b40b8d6549a0fc0fd4111dae84c98618"
+      "sha256": "f1a8f8fbe751f733e5d4382744cbf0732160a288f10af8aba400867d8fa029ba"
     },
     "developed_ex_us": {
       "url": "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/Developed_ex_US_3_Factors_CSV.zip",
@@ -15,23 +15,23 @@
     },
     "size_portfolios": {
       "url": "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/Portfolios_Formed_on_ME_CSV.zip",
-      "sha256": "05a799e6fcea1c6f185d4ce4b5faf8f8c73e031b74f563774bec7abd74843cfc"
+      "sha256": "5b61b609843097bb500b3ae5e749769f8bdd8c625e285ca998da83f9400acf09"
     },
     "DGS5": {
       "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DGS5",
-      "sha256": "3a1d27504c8e6dbb303e28ca6cd7e4764949e94e7480031488b9d26858ea9acd"
+      "sha256": "86a1435833ad559686f4ea95bb5714899d430fd8307c58fd07113628625ce060"
     },
     "DGS7": {
       "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DGS7",
-      "sha256": "23bbf4615b607675e19806a331540dbe982bf6e6eab4cf09bac9682324557ccf"
+      "sha256": "bc2e0e42fb82ade30f881cb3ceafa852aea04504bd1ec252d7296f2382db0088"
     },
     "DGS10": {
       "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DGS10",
-      "sha256": "dde947abf55f09aa523175847d839741b4f79fa32368e453f4b5b00450465899"
+      "sha256": "3cc4a412ac79979bab11ce3098ecda637b52e2eb7e5a65f31938b3973517e7af"
     },
     "USREC": {
       "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=USREC",
-      "sha256": "7d28698513be7460870afa883c2325d3502ddaecd6b1e781ed5f655126341b44"
+      "sha256": "30b9e2eab8edc85be57f44080107f65f21b48efc05cb74a81066f4efa8bf0b2c"
     },
     "CPIAUCSL": {
       "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=CPIAUCSL",
@@ -39,7 +39,7 @@
     },
     "FEDFUNDS": {
       "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=FEDFUNDS",
-      "sha256": "06ded1625e05391a1407f1d7d721e482e8b62916c6c5fe9491b76d74285ddd69"
+      "sha256": "7e5e2231b51b81124cf04ec3b8bb9c0fa789fa61a18d0de72560683ab8c02849"
     }
   },
   "method": {
