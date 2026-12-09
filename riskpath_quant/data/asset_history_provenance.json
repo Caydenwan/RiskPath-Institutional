@@ -1,18 +1,18 @@
 {
-  "retrieved_at_utc": "2026-12-07T20:13:23+00:00",
+  "retrieved_at_utc": "2026-12-09T00:52:16+00:00",
   "first_month": "1962-02-28",
-  "last_month": "2026-09-30",
-  "months": 776,
+  "last_month": "2026-10-31",
+  "months": 777,
   "t20_months_from_dgs30": 81,
   "intl_first_month": "1990-07-31",
   "sources": {
     "us_factors": {
       "url": "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/F-F_Research_Data_Factors_CSV.zip",
-      "sha256": "b03d39e4bb253dda0f14893db3b78e64b40b8d6549a0fc0fd4111dae84c98618"
+      "sha256": "f1a8f8fbe751f733e5d4382744cbf0732160a288f10af8aba400867d8fa029ba"
     },
     "us_factors_daily": {
       "url": "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/F-F_Research_Data_Factors_daily_CSV.zip",
-      "sha256": "96c23b88e651cbfff3740a53f8225e59ee39893371e96385a1d8125ec2cd9c89"
+      "sha256": "22ddbe90cb8a14084074524f6c5c2b7d64f79ae31c7575143cefc0e68e0199fa"
     },
     "developed_ex_us": {
       "url": "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/Developed_ex_US_3_Factors_CSV.zip",
@@ -20,19 +20,19 @@
     },
     "DGS5": {
       "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DGS5",
-      "sha256": "2686564fd1181184aa4d54dea89c59d2b660f8c0837a5ccebbcff322829f3db2"
+      "sha256": "86a1435833ad559686f4ea95bb5714899d430fd8307c58fd07113628625ce060"
     },
     "DGS10": {
       "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DGS10",
-      "sha256": "fc579c07790b8fd35d773ef004fc1de6234b2c4a781d1dd86f36f320ae271f0b"
+      "sha256": "3cc4a412ac79979bab11ce3098ecda637b52e2eb7e5a65f31938b3973517e7af"
     },
     "DGS20": {
       "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DGS20",
-      "sha256": "60d7350f873b1485acbe99d9d2e6902e840c87fef1fd8ee4abc6d3dc25dc3df4"
+      "sha256": "791587c208d14698589ec9c4fbce18c53caa3e57121479f4e9b117d70e713f17"
     },
     "DGS30": {
       "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DGS30",
-      "sha256": "e7fe6b436d2275fb735a5eaa42204b8aa6063255ef24f526297e69e63304d623"
+      "sha256": "df887a43d3ff069f0b1da13a65b31ea5e2bd35a7b32dde5cf5a351c26d5c6057"
     },
     "USREC": {
       "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=USREC",
