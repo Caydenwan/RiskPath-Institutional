@@ -48,7 +48,7 @@ The protocol ([asset_research.py](riskpath_quant/asset_research.py)) was committ
 
 * **Design period, 1965-1999.** 68 variants in two rounds (trend rule: none, 12-month momentum, 10-month moving average; trend on bonds or stocks only; 1-month, 3-month or blended volatility, or none; stock share fixed or allowed to tilt 20 points; a 5-point no-trade band) scored there only ([v3_design_grid.csv](riskpath_quant/long_history_outputs/v3_design_grid.csv)).
 * **Choice rule.** Highest average Sharpe gain over the same-level benchmark across levels 20 to 80, with no deeper max drawdown at any of them; ties to the simpler variant. Chosen: 12-month momentum on both assets, blended volatility, no tilt.
-* **Holdout, 2000 to today.** Run once, after the choice was frozen. All 68 variants are also scored there for transparency ([v3_research.json](riskpath_quant/long_history_outputs/v3_research.json)); all 68 beat their benchmark's Sharpe ratio, so the result does not hinge on the variant chosen.
+* **Holdout, 2000 to today.** Run once, after the choice was frozen. All 68 variants are also scored there for transparency ([v3_research.json](riskpath_quant/long_history_outputs/v3_research.json)); 66 of 68 beat their benchmark's Sharpe ratio (the two that don't, both without a trend rule, are within 0.003), and the chosen variant sits at the median, so the result does not hinge on the variant chosen.
 
 ## Results
 

@@ -304,7 +304,7 @@ forecast from daily data exceeds the budget. To limit data snooping, the protoco
 one was frozen, and 2000-{last.year} was run once. In the holdout the frozen rule at level 60 returned {pct(h60["m_cagr"])} a year against {pct(h60["b_cagr"])} for a 60/40 portfolio, with
 volatility of {pct(h60["m_vol"])} against {pct(h60["b_vol"])}, a Sharpe ratio of {h60["m_sharpe"]:.2f} against {h60["b_sharpe"]:.2f} and a maximum drawdown of {pct(h60["m_max_drawdown"])} against
 {pct(h60["b_max_drawdown"])}. Matched to the 60/40's realized volatility, level {eqh["model_level"]} returned {pct(eqh["model"]["cagr"])} against {pct(eqh["bench"]["cagr"])} and fell at most
-{pct(eqh["model"]["max_drawdown"])} against {pct(eqh["bench"]["max_drawdown"])}. All {nv} variants beat their benchmark's Sharpe ratio in the holdout. The Sharpe gain is not statistically significant on its own (bootstrap p = {pvh["60"]:.2f});
+{pct(eqh["model"]["max_drawdown"])} against {pct(eqh["bench"]["max_drawdown"])}. {n_pos} of {nv} variants beat their benchmark's Sharpe ratio in the holdout. The Sharpe gain is not statistically significant on its own (bootstrap p = {pvh["60"]:.2f});
 the reduction in drawdowns is large and appears in every crisis. The rule loses in markets that fall and rebound within months, and its advantage depends on acting promptly at month end.</div>
 
 <h2>1. Motivation</h2>
