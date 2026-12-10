@@ -278,6 +278,7 @@ def paper() -> str:
     cr = ROBUST['crises_level60']
     last = m.index[-1]
     eq80 = next(e for e in eqr if e['bench_level'] == 60)
+    eqh = next(e for e in ROBUST['equal_risk_holdout'] if e['bench_level'] == 60)
     lag = rb[(rb.test == 'signals one month late') & (rb.level == 60)].set_index('period')
     cost3 = rb[(rb.test == 'trading cost x3 (30 bp)') & (rb.level == 60)].set_index('period')
     cost5 = rb[(rb.test == 'trading cost x5 (50 bp)') & (rb.level == 60)].set_index('period')
@@ -302,7 +303,8 @@ Each risk level is given the long-run volatility of its benchmark mix as a budge
 forecast from daily data exceeds the budget. To limit data snooping, the protocol was committed to the repository before any result was seen; {nv} variants were scored on 1965-1999 only,
 one was frozen, and 2000-{last.year} was run once. In the holdout the frozen rule at level 60 returned {pct(h60["m_cagr"])} a year against {pct(h60["b_cagr"])} for a 60/40 portfolio, with
 volatility of {pct(h60["m_vol"])} against {pct(h60["b_vol"])}, a Sharpe ratio of {h60["m_sharpe"]:.2f} against {h60["b_sharpe"]:.2f} and a maximum drawdown of {pct(h60["m_max_drawdown"])} against
-{pct(h60["b_max_drawdown"])}. All {nv} variants beat their benchmark's Sharpe ratio in the holdout. The Sharpe gain is not statistically significant on its own (bootstrap p = {pvh["60"]:.2f});
+{pct(h60["b_max_drawdown"])}. Matched to the 60/40's realized volatility, level {eqh["model_level"]} returned {pct(eqh["model"]["cagr"])} against {pct(eqh["bench"]["cagr"])} and fell at most
+{pct(eqh["model"]["max_drawdown"])} against {pct(eqh["bench"]["max_drawdown"])}. All {nv} variants beat their benchmark's Sharpe ratio in the holdout. The Sharpe gain is not statistically significant on its own (bootstrap p = {pvh["60"]:.2f});
 the reduction in drawdowns is large and appears in every crisis. The rule loses in markets that fall and rebound within months, and its advantage depends on acting promptly at month end.</div>
 
 <h2>1. Motivation</h2>
@@ -401,7 +403,10 @@ portfolio, and would have needed conviction to stay. That is the trade this rule
 portfolio a year, mostly small risk adjustments.</p>
 <p><b>Equal realized risk.</b> Because the model runs below its budget, a fairer comparison matches realized volatility. Over the full record, level {eq80["model_level"]} had
 {pct(eq80["model"]["vol"])} volatility against {pct(eq80["bench"]["vol"])} for the 60/40 benchmark, and returned {pct(eq80["model"]["cagr"])} a year against {pct(eq80["bench"]["cagr"])},
-with a maximum fall of {pct(eq80["model"]["max_drawdown"])} against {pct(eq80["bench"]["max_drawdown"])}.</p>
+with a maximum fall of {pct(eq80["model"]["max_drawdown"])} against {pct(eq80["bench"]["max_drawdown"])}. In the 2000-{last.year} holdout, level {eqh["model_level"]} had
+{pct(eqh["model"]["vol"])} volatility against {pct(eqh["bench"]["vol"])}, returned {pct(eqh["model"]["cagr"])} against {pct(eqh["bench"]["cagr"])}, and fell at most {pct(eqh["model"]["max_drawdown"])}
+against {pct(eqh["bench"]["max_drawdown"])}. One-sided stationary-bootstrap p-values are {eqh["p_drawdown"]:.2f} for the smaller fall and {eqh["p_sharpe"]:.2f} for the Sharpe gain ({eqh["model"]["sharpe"]:.2f}
+against {eqh["bench"]["sharpe"]:.2f}): at equal risk the drawdown result is the stronger one, and the Sharpe gain is not significant.</p>
 
 <h2>8. Limitations</h2>
 <ul>

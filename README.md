@@ -76,7 +76,16 @@ The protocol ([asset_research.py](riskpath_quant/asset_research.py)) was committ
 
 **Crises, level 60 vs 60/40, peak to trough:** 1973-74 -4.0% vs -30.4%; 1979-81 -6.5% vs -10.3%; 1987 -14.3% vs -17.4%; 2000-02 -7.3% vs -21.0%; 2007-09 -5.1% vs -28.9%; 2020 -8.5% vs -9.4%; 2022 -7.4% vs -21.6%.
 
-**At equal realized risk** (1965 on), model level 80 has 9.5% volatility against 10.2% for 60/40, and earns 9.7% a year against 9.0%, with a -19.3% worst fall against -30.4%.
+**At equal realized risk.** The model runs below its budget, so the fair test matches realized volatility: for each benchmark, the highest model level whose volatility is no higher. One-sided stationary-bootstrap p-values (12-month blocks, 2,000 draws) test whether the gap is above zero.
+
+| Period | Model level vs benchmark | Volatility | Return a year | Sharpe | Max fall | p (Sharpe) | p (max fall) |
+|---|---|---:|---:|---:|---:|---:|---:|
+| 2000-2026 holdout | 60 vs 40/60 | 7.0% vs 7.1% | 6.5% vs 5.9% | 0.67 vs 0.57 | -9.4% vs -20.0% | 0.32 | 0.12 |
+| 2000-2026 holdout | 80 vs 60/40 | 8.9% vs 9.4% | 7.6% vs 6.8% | 0.65 vs 0.55 | -14.8% vs -28.9% | 0.31 | 0.10 |
+| 2000-2026 holdout | 100 vs 80/20 | 10.9% vs 12.3% | 8.6% vs 7.6% | 0.64 vs 0.51 | -22.2% vs -40.5% | 0.27 | 0.10 |
+| 1965-2026 | 80 vs 60/40 | 9.5% vs 10.1% | 9.7% vs 9.0% | 0.56 vs 0.47 | -19.3% vs -30.4% | | |
+
+At the same risk the model earned more and fell about half as far. The smaller fall is the stronger result (p about 0.1); the Sharpe gain is not significant.
 
 ### Honest reading
 
