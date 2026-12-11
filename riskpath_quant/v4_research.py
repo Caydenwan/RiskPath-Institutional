@@ -30,7 +30,7 @@ OUT = ROOT / 'riskpath_quant' / 'long_history_outputs'
 START, DESIGN_END, HOLDOUT_START = '1977-01-31', '1999-12-31', '2000-01-31'
 CHOICE_LEVELS = [20, 30, 40, 50, 60, 70, 80]
 CSCV_BLOCKS = 16
-CHOSEN: dict | None = None      # frozen after `design`
+CHOSEN: dict | None = {"risk": "slow", "anchor": "erc", "stress": True, "fragility": True}   # frozen 2026-12-11 from `design`
 V3_CHOSEN = None                # read from v3_research.json at run time
 GLOBAL_6040 = {'EQ': .36, 'INTL': .24, 'T10': .40}
 
