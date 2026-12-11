@@ -140,5 +140,7 @@ before any variant is scored:
    (its stock holdings; if no stock passes the trend rule, the most volatile asset it holds) until
    forecast volatility reaches the budget, or the growth sleeve is all that is left.
 
-The smoke test also showed that variant's design-period level-60 Sharpe ratio (about 0.47). No other
-design-period or holdout number was looked at before the grid.
+The smoke test also showed that variant's design-period Sharpe ratio at levels 30, 60 and 90 (about
+0.44 to 0.47), and, after the change, its design-period volatility and average weights at levels 0 to
+100 (to confirm the budget is now spent). No other design-period number and no holdout number was
+looked at before the grid.
