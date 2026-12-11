@@ -11,7 +11,7 @@ function normalize(rows){
  return [...out].map(([ticker,value])=>({ticker,value:Math.round(value*100)/100})).filter(r=>r.value>0).sort((a,b)=>a.ticker.localeCompare(b.ticker))
 }
 function validateTarget(t){
- if(!t||t.version!==1||!['public','market','csv','synthetic'].includes(t.source)||!Array.isArray(t.assets)||!Array.isArray(t.weights)||!t.assets.length||t.assets.length!==t.weights.length||t.assets.length>200)return null;
+ if(!t||t.version!==1||!(['public','market','csv','synthetic'].includes(t.source)||/^riskpath-(v3|core|diversified|parity|classic)$/.test(String(t.source)))||!Array.isArray(t.assets)||!Array.isArray(t.weights)||!t.assets.length||t.assets.length!==t.weights.length||t.assets.length>200)return null;
  try{
   const assets=t.assets.map(ticker),weights=t.weights.map(Number);
   if(new Set(assets).size!==assets.length||weights.some(w=>!Number.isFinite(w)||w<0||w>1)||Math.abs(weights.reduce((a,b)=>a+b,0)-1)>1e-6)return null;

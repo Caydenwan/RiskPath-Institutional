@@ -60,6 +60,18 @@ def sharpe(r: np.ndarray, c: np.ndarray) -> float:
     return float(ex.mean() / r.std(ddof=1) * 12 ** .5)
 
 
+def _stationary_index(rng, T: int, block: int) -> np.ndarray:
+    idx = np.empty(T, dtype=int)
+    j = rng.integers(T)
+    for k in range(T):
+        if k and rng.random() < 1 / block:
+            j = rng.integers(T)
+        else:
+            j = (j + 1) % T if k else j
+        idx[k] = j
+    return idx
+
+
 def sharpe_gain_pvalue(m: pd.Series, b: pd.Series, cash: pd.Series, n: int = 5000, block: int = 12,
                        seed: int = 7) -> float:
     """P(gain <= 0) under a stationary bootstrap of the paired months (Politis-Romano)."""
@@ -68,17 +80,26 @@ def sharpe_gain_pvalue(m: pd.Series, b: pd.Series, cash: pd.Series, n: int = 500
     T = len(x)
     gains = np.empty(n)
     for i in range(n):
-        idx = np.empty(T, dtype=int)
-        j = rng.integers(T)
-        for k in range(T):
-            if k and rng.random() < 1 / block:
-                j = rng.integers(T)
-            else:
-                j = (j + 1) % T if k else j
-            idx[k] = j
-        s = x[idx]
+        s = x[_stationary_index(rng, T, block)]
         gains[i] = sharpe(s[:, 0], s[:, 2]) - sharpe(s[:, 1], s[:, 2])
     return float((gains <= 0).mean())
+
+
+def max_drawdown(r: np.ndarray) -> float:
+    w = np.cumprod(1 + np.asarray(r))
+    return float((w / np.maximum.accumulate(w) - 1).min())
+
+
+def drawdown_gain_pvalue(m: pd.Series, b: pd.Series, n: int = 2000, block: int = 12, seed: int = 7) -> float:
+    """P(the model's maximum drawdown is not smaller than the benchmark's) under the same stationary bootstrap."""
+    rng = np.random.default_rng(seed)
+    x = np.c_[m.to_numpy(), b.to_numpy()]
+    T = len(x)
+    worse = 0
+    for _ in range(n):
+        s = x[_stationary_index(rng, T, block)]
+        worse += max_drawdown(s[:, 0]) <= max_drawdown(s[:, 1])
+    return worse / n
 
 
 def evaluate(h: pd.DataFrame, p: Params, lo: str, hi: str | None, levels=LEVELS) -> pd.DataFrame:
@@ -213,13 +234,26 @@ def robustness() -> None:
         ml = max((l for l in LEVELS if vols[l]['vol'] <= bs['vol'] + 1e-9), default=0)
         eq.append({'bench_level': lv, 'model_level': ml, 'bench': bs, 'model': vols[ml]})
     out['equal_risk_full'] = eq
+    # the same comparison on the untouched holdout, with bootstrap p-values for the Sharpe and drawdown gaps
+    eqh = []
+    hv = {lv: run(h, lv, p, start=START)['ret'].loc[HOLDOUT_START:] for lv in LEVELS}
+    for lv in (40, 60, 80):
+        b = bench_returns(h, lv).loc[HOLDOUT_START:]
+        bs = stats(b, cash)
+        ml = max((l for l in LEVELS if stats(hv[l], cash)['vol'] <= bs['vol'] + 1e-9), default=0)
+        m = hv[ml]
+        eqh.append({'bench_level': lv, 'model_level': ml, 'bench': bs, 'model': stats(m, cash),
+                    'p_sharpe': sharpe_gain_pvalue(m, b.loc[m.index], cash),
+                    'p_drawdown': drawdown_gain_pvalue(m, b.loc[m.index])})
+    out['equal_risk_holdout'] = eqh
     (OUT / 'v3_robustness.json').write_text(json.dumps(out, indent=1, default=float) + '\n')
     pd.set_option('display.width', 200)
     print(pd.DataFrame(rows).round(3).to_string(index=False))
     print(pd.DataFrame(dec).round(3).to_string(index=False))
     print(pd.DataFrame(out['crises_level60']).round(3).to_string(index=False))
-    for e in eq:
-        print(e['bench_level'], '->', e['model_level'], {k: round(v, 3) for k, v in e['model'].items()}, {k: round(v, 3) for k, v in e['bench'].items()})
+    for e in eq + eqh:
+        print(e['bench_level'], '->', e['model_level'], {k: round(v, 3) for k, v in e['model'].items()}, {k: round(v, 3) for k, v in e['bench'].items()},
+              {k: round(e[k], 3) for k in ('p_sharpe', 'p_drawdown') if k in e})
 
 
 if __name__ == '__main__':

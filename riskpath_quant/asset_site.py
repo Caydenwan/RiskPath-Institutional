@@ -256,6 +256,7 @@ def main() -> None:
             'all_variants_holdout': research['all_variants_holdout'],
             'robustness': robust['robustness'], 'decades': robust['decades_level60'],
             'equal_risk': robust['equal_risk_full'],
+            'equal_risk_holdout': robust.get('equal_risk_holdout', []),
         },
         'method': {**asdict(p), 'fee': am.FEE, 'trade_cost': am.TRADE_COST, 'tilt': p.tilt},
         'signal_log': log.to_dict('records')[-11 * 24:],
