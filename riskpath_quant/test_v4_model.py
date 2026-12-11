@@ -1,12 +1,15 @@
 """Checks on the v4 building blocks and on look-ahead."""
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 import pytest
 
 from v4_model import ASSETS, Params, Prepared, erc, final_weights, hrp, run, trend_on, stress_corr
 
-H = pd.read_csv('data/v4_history.csv', index_col=0, parse_dates=True)
-BH = pd.read_csv('data/asset_history.csv', index_col=0, parse_dates=True)
+DATA = Path(__file__).resolve().parent / 'data'
+H = pd.read_csv(DATA / 'v4_history.csv', index_col=0, parse_dates=True)
+BH = pd.read_csv(DATA / 'asset_history.csv', index_col=0, parse_dates=True)
 
 
 def random_cov(seed=0, n=5):

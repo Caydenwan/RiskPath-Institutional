@@ -1,8 +1,8 @@
 # RiskPath
 
-**A risk budget per level, spent on US stocks and Treasuries, with T-bills when a trend breaks. Built on 60 years of real index data, chosen on 1965-1999, tested untouched on 2000-2026.**
+**A risk budget per level, and four ways to spend it: a three-fund trend model (default), a six-fund diversified trend model, risk parity and a plain stock/Treasury mix. Built on decades of real index data, with pre-registered tests and every result published.**
 
-[Overview](https://riskpath-workbench.vercel.app/) · [Plan](https://riskpath-workbench.vercel.app/?view=plan) · [Model](https://riskpath-workbench.vercel.app/?view=model) · **[Factsheet (PDF)](reports/RiskPath_Factsheet.pdf)** · **[Research paper (PDF)](reports/RiskPath_Research_Paper.pdf)** · [Numerical tests](https://github.com/Caydenwan/RiskPath-Institutional/actions/workflows/riskpath-regression.yml)
+[Overview](https://riskpath-workbench.vercel.app/) · [Plan](https://riskpath-workbench.vercel.app/?view=plan) · [Model](https://riskpath-workbench.vercel.app/?view=model) · [Compare](https://riskpath-workbench.vercel.app/?view=compare) · **[Factsheet (PDF)](reports/RiskPath_Factsheet.pdf)** · **[Research paper (PDF)](reports/RiskPath_Research_Paper.pdf)** · [Numerical tests](https://github.com/Caydenwan/RiskPath-Institutional/actions/workflows/riskpath-regression.yml)
 
 ## Reports
 
@@ -13,15 +13,54 @@ Both are built from the repository's data by [reports/riskpath/build.py](reports
 
 ## What it does
 
-A saver enters what they have, what they can save each month, a goal and a horizon. RiskPath shows the chance of reaching the goal at eleven risk levels, suggests the safest level that gets there without a fall bigger than they can live with, and lists what to hold this month (VTI, IEF, BIL) and how many dollars go into each.
+A saver enters what they have, what they can save each month, a goal and a horizon. RiskPath shows the chance of reaching the goal at eleven risk levels, suggests the safest level that gets there without a fall bigger than they can live with, and lists what to hold this month under the chosen model (three funds for Core, six for Diversified) and how many dollars go into each.
 
 | Page | What you get |
 |---|---|
 | **Plan** | Odds at every risk level, suggested level, ways to close a gap, what-if by monthly saving and horizon, stress tests, buy orders. Computed instantly in the browser. |
 | **Model** | This month's mix and the signal behind each position, how the model moved since 1965, walk-forward record against the same-level benchmark, crises, economic regimes, forecast range, and the full research record. |
+| **Compare** | All four models on the same dates and the same risk budget: growth, drawdowns, crises, equal-risk comparison, and how RiskPath evolved from v1 to v4. |
 | **Holdings** | Enter your positions and see drift from the saved target. Stays in your browser. |
 
-## Data: real index history, nothing backfilled
+## Four models, one risk budget
+
+Every model gives risk level L the same risk budget: the long-run volatility of L% US stocks and (100 - L)% 10-year Treasuries. They differ in what they hold and which rules they follow. Pick one on the Plan or Model page, or see them side by side on the [Compare page](https://riskpath-workbench.vercel.app/?view=compare).
+
+| Model | Funds | 2000-now return | Volatility | Sharpe | Biggest fall | Sharpe since 1977 | Biggest fall since 1977 |
+|---|---|---:|---:|---:|---:|---:|---:|
+| **Core trend** | VTI, IEF, BIL | 6.5% | 7.0% | 0.67 | -9.4% | 0.64 | -14.3% |
+| **Diversified trend** | VTI, VEA, IEF, TLT, GLD, BIL | 7.7% | 9.3% | 0.63 | -19.2% | 0.53 | -19.2% |
+| **Risk parity** | VTI, VEA, IEF, TLT, GLD, BIL | 6.0% | 10.7% | 0.42 | -34.0% | 0.47 | -34.0% |
+| **Classic mix** | VTI, IEF | 6.8% | 9.4% | 0.55 | -28.9% | 0.57 | -28.9% |
+| Global 60/40 (reference) | 36% VTI, 24% VEA, 40% IEF | 6.2% | 9.2% | 0.49 | -30.8% | 0.55 | -30.8% |
+
+Level 60, costs included. Models with rules run below their budget, so the fair comparison is at equal realized risk (2000-now, highest level whose volatility is no higher than the benchmark's):
+
+| | Level | Volatility | Return | Sharpe | Biggest fall |
+|---|---:|---:|---:|---:|---:|
+| US 60/40 (benchmark) | | 9.4% | 6.8% | 0.55 | -28.9% |
+| Core trend | 80 | 8.9% | 7.6% | 0.65 | -14.8% |
+| Diversified trend | 60 | 9.3% | 7.7% | 0.63 | -19.2% |
+| Risk parity | 40 | 9.0% | 5.8% | 0.46 | -29.9% |
+
+* **Core trend** (default, v3): US stocks and 10-year Treasuries, a trend rule on each, a risk budget. Best record at the same risk. Everything rides on the US.
+* **Diversified trend** (v4): five asset classes in equal risk, a trend rule on each, inflation and fragility overlays. Depends less on one country and one bond market. Did not beat Core in its pre-registered test (below).
+* **Risk parity**: the same five assets in equal risk, always held. Shows what diversification does without rules: it fell with stocks and bonds in 2022.
+* **Classic mix**: L% VTI and the rest IEF. The benchmark.
+
+### How the model evolved
+
+Each version on its own walk-forward record, beside a 60/40 on the same dates. Earlier versions are shown for the record and are not offered in the planner.
+
+| Version | Period | Return | Volatility | Sharpe | Biggest fall | Why it was replaced |
+|---|---|---:|---:|---|---|---|
+| v1 · sample-mean optimizer, score 50 | 1990-2026 | 4.0% | 2.0% | 0.81 (60/40 0.67) | -4.9% (60/40 -29.0%) | Optimizing on sample means put about 90% in the G Fund, a principal-protected fund only federal employees can buy, so the low risk did not carry over to anyone else. Its first version was fit on 81 months of a bull market. |
+| v1.1 · Black-Litterman, score 50 | 1990-2026 | 6.7% | 7.6% | 0.58 (60/40 0.67) | -19.7% (60/40 -29.0%) | Equilibrium returns fixed the G Fund problem, but it was still TSP-only and had a lower Sharpe ratio than a plain 60/40. |
+| v2 · 28 ETFs, Black-Litterman, level 50 | 2000-2026 | 7.0% | 9.8% | 0.54 (60/40 0.55) | -33.5% (60/40 -28.9%) | 47% of fund history was estimated by a factor model because many ETFs are young. REITs, BDCs and high yield fell with stocks in 2008, so it was more volatile and fell further than a 60/40. |
+| v3 · Core trend, level 60 | 2000-2026 | 6.5% | 7.0% | 0.67 (60/40 0.55) | -9.4% (60/40 -28.9%) | Current default. Chosen on 1965-1999, tested once on 2000 onward. |
+| v4 · Diversified trend, level 60 | 2000-2026 | 7.7% | 9.3% | 0.63 (60/40 0.55) | -19.2% (60/40 -28.9%) | Offered as a choice. Beat the US and global 60/40 at the same risk, but not Core; its design-period overfitting test (PBO 0.52) failed the protocol. |
+
+## Core trend (v3): data, nothing backfilled
 
 | Asset | Source | Fund |
 |---|---|---|
@@ -97,6 +136,27 @@ At the same risk the model earned more and fell about half as far. The smaller f
 * Forecast calibration: each January since 1975 the level-50 model gave a 90% range for the next 12 months from its record to that date. 5 of 51 years fell outside, all above the range, about the 5 expected.
 
 **Live record.** From October 2026, each month's positions for every level are appended to [v3_signal_log.csv](riskpath_quant/data/v3_signal_log.csv) and never rewritten.
+
+## v4: Diversified trend (research model, offered as a choice)
+
+Protocol committed before any result: [docs/v4_protocol.md](docs/v4_protocol.md). Code: [v4_data.py](riskpath_quant/v4_data.py), [v4_model.py](riskpath_quant/v4_model.py), [v4_research.py](riskpath_quant/v4_research.py). Results: [v4_design.json](riskpath_quant/long_history_outputs/v4_design.json), [v4_research.json](riskpath_quant/long_history_outputs/v4_research.json).
+
+**Why these five assets.** Diversification is about economic environments, not the number of funds: growth (US stocks VTI, developed ex-US stocks VEA), recession and deflation (10- and 20-year Treasuries IEF, TLT), inflation and currency shocks (gold GLD). Each has real month-end history from 1975 or earlier. TLT carries more risk per dollar than IEF, so bonds can take a real share of the budget without borrowing.
+
+**Why not more.** Investment-grade credit has no clean public month-end total-return history before 1986 (FRED now serves three years of the ICE index; Moody's Baa yields are monthly averages before 1986), and it is Treasuries plus a slice of stock risk. REITs may not be redistributed and fell more than 60% with stocks in 2008, one reason v2 failed. Commodities, emerging markets and TIPS have no free real history from the 1970s.
+
+**Data.** Developed ex-US: Ken French international index (MSCI data, EAFE weights) for 1975-1990, then Ken French Developed ex US; correlation 0.997 where they overlap. Gold: World Bank monthly average price less 0.40% a year until November 2004, then GLD. Averages understate gold's volatility (ratio 0.79 against GLD), so risk estimates scale those months by sqrt(1.5) and every trend signal skips the latest month.
+
+**The model, each month end.**
+1. Risk forecast: iterated EWMA (Johansson, Ogut, Pelger, Schmelzer and Boyd 2023): 6-month volatility, 24-month correlation of volatility-scaled returns. When CPI inflation is 4% or more, stock-Treasury correlations are floored at +0.3 (Campbell, Pflueger and Viceira 2020).
+2. Trend: an asset is held only if its return over months t-12 to t-1 beat T-bills (Moskowitz, Ooi and Pedersen 2012).
+3. Equal risk contribution among the assets that pass (Spinu 2013). HRP (Lopez de Prado 2016) was a tested variant.
+4. Fragility: if the absorption ratio jumps (Kritzman, Li, Page and Rigobon 2011), use 75% of the budget.
+5. Scale the equal-risk mix to the budget and hold the rest in T-bills; if the budget needs more than 100%, stay fully invested and shift toward stocks until it is used (amendment 1, made before the design grid).
+
+**Test.** 16 variants on 1977-1999 only; the holdout was run once. Every variant had a lower Sharpe ratio than the plain stock/Treasury mix in the design period (mean gain -0.17 to -0.10), with smaller falls. Probability of backtest overfitting 0.52, above the 0.5 the protocol allows. In the holdout it beat the US and global 60/40 at the same risk but not Core, so by its own rules it did not replace Core as the default.
+
+**Why it earns less than you might expect.** Since 2000, developed ex-US stocks returned 5.6% a year against 8.4% for US stocks, with a 0.85 correlation, so VEA replaced some of the better asset without cutting much risk. Long Treasuries fell with stocks in 2022. Gold lost value for most of 1980-1999, the design period, before returning 9.7% a year after 2000. Equal risk puts less in stocks than a 60/40 at middle levels, and five trend signals trade more than two. Where it should help: long inflation, a weak dollar, or a decade in which US stocks stop leading.
 
 ## v2 (retired): 28-ETF Black-Litterman model
 
