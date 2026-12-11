@@ -42,9 +42,9 @@ function shade(hex, i, n) {           // lighter steps of a sleeve color for its
 }
 
 // ---------------------------------------------------------------- data
-let SITE = null, PATHS = null, pathsPromise = null, COMPARE = null;
+let SITE = null, PATHS = null, pathsPromise = null, COMPARE = null, LAB = null;
 const CACHE = {};
-const state = {level: 60, amount: 100000, horizon: 10, bench: 'level', log: true, model: 'core', period: 'holdout'};
+const state = {level: 60, amount: 100000, horizon: 10, bench: 'level', log: true, model: 'core', period: 'holdout', cmode: 'lab', lper: 'holdout', lview: 'ret', lpick: 'blackrock_60', ltarget: '9', lvariants: false};
 
 async function loadSite(model = state.model) {
   if (!CACHE[model]) {
@@ -68,6 +68,14 @@ async function loadCompare() {
     COMPARE = await res.json();
   }
   return COMPARE;
+}
+async function loadLab() {
+  if (!LAB) {
+    const res = await fetch('./data/lab.json', {cache: 'no-cache'});
+    if (!res.ok) throw Error('Could not load data/lab.json');
+    LAB = await res.json();
+  }
+  return LAB;
 }
 const isCore = () => (SITE.meta.model || 'v3') === 'v3' || SITE.meta.model === 'core';
 const modelName = () => SITE.meta.model_name || 'Core trend';
@@ -184,7 +192,7 @@ function setNav(view) {
 }
 function footer() {
   const m = SITE.meta;
-  $('#foot').innerHTML = `Monthly index data to ${m.last} from the Ken French Data Library, FRED (daily Treasury yields), the World Bank and GLD (gold).
+  $('#foot').innerHTML = `Monthly index data to ${m.last} from the Ken French Data Library, FRED (daily Treasury yields), the World Bank and GLD (gold); the Compare page uses fund prices from Yahoo Finance.
     Nothing is backfilled or simulated in the track record. For education and research, not investment advice.
     <a href="${REPO}" target="_blank" rel="noopener">Source code and method</a>.`;
 }
@@ -204,7 +212,7 @@ async function route() {
 }
 function modelPicker(view) {
   return `<div class="card model-pick"><label>Model</label>${segs('mdl', MODELS, state.model)}
-    <p class="sub" id="mdl-about">${esc(MODEL_ABOUT[state.model])} <a data-nav href="./?view=compare">Compare all four →</a></p></div>`;
+    <p class="sub" id="mdl-about">${esc(MODEL_ABOUT[state.model])} <a data-nav href="./?view=compare">Compare with BlackRock, Vanguard, Yale →</a></p></div>`;
 }
 function bindModelPicker(view) {
   bindSegs('mdl', v => {
@@ -337,7 +345,7 @@ function renderOverview() {
     <p>RiskPath gives each risk level a risk budget: the long-run volatility of a plain stock/Treasury mix. The default Core model spends that
     budget on US stocks (VTI) and 10-year Treasuries (IEF), steps into T-bills (BIL) when an asset's trend breaks, and holds less when
     markets turn rough. Rules were fixed on 1965-1999 and tested untouched on 2000 to today. Three other models, including a six-fund diversified one, spend the same budget differently.</p>
-    <div class="cta"><a class="btn primary" data-nav href="./?view=plan">Plan my goal</a><a class="btn secondary" data-nav href="./?view=compare">Compare four models</a></div></section>
+    <div class="cta"><a class="btn primary" data-nav href="./?view=plan">Plan my goal</a><a class="btn secondary" data-nav href="./?view=compare">Compare with BlackRock and Vanguard</a></div></section>
 
   <section class="section"><h2>Four models, one risk budget</h2><p class="sub">Each risk level has the same risk budget in every model. The models differ in what they hold and which rules they follow. Pick one in Plan or Model, or see them side by side.</p>
     <div class="grid2">${MODELS.map(([k, name]) => `<a class="card tool" data-nav href="./?view=model&model=${k}"><span class="tag">${k === 'core' ? 'Default' : k === 'diversified' ? '6 funds' : k === 'parity' ? '6 funds, no signals' : 'Benchmark'}</span>
@@ -830,10 +838,19 @@ function drawModelResearch() {
 
 // ---------------------------------------------------------------- Compare
 function renderCompare() {
-  document.title = 'RiskPath Compare: four models, same risk budget';
+  document.title = 'RiskPath Compare: BlackRock, Vanguard, Yale and our rule';
   $('#app').innerHTML = `
-  <section class="hero compact"><span class="pill">Same risk budget · real index data · costs included</span><h1>Compare the models</h1>
-    <p>Four ways to spend the same risk budget, on the same dates, against the same benchmarks. Pick a risk level and a period.</p></section>
+  <section class="hero compact"><span class="pill">Real funds · public recipes · same building blocks · costs included</span><h1>Institutions vs our rule</h1>
+    <p>Real BlackRock and Vanguard allocation funds, plus the public Yale endowment and All Weather recipes, against a rule built from the same index funds that decides each month where to take risk.</p>
+    ${segs('cmode', [['lab', 'Institutions vs our rule'], ['models', 'Our earlier models']], state.cmode)}</section>
+  <div id="cmode-body"></div>`;
+  bindSegs('cmode', v => { state.cmode = v; for (const c of charts.values()) c.dispose(); charts.clear(); v === 'lab' ? renderLab() : renderModelsCompare(); });
+  state.cmode === 'lab' ? renderLab() : renderModelsCompare();
+}
+function renderModelsCompare() {
+  state.cmode = 'models';
+  $('#cmode-body').innerHTML = `
+  <div class="card"><h2>Our earlier models</h2><p class="sub">Four ways to spend the same risk budget (v3, v4 and two references), on the same dates. Pick a risk level and a period.</p></div>
   <div class="card controls"><div>${levelSlider('clvl', state.level)}</div>
     <div><label>Period</label><div id="cper-w"></div></div></div>
   <div id="cmp"><p class="loading">Loading comparison…</p></div>`;
@@ -899,6 +916,160 @@ function drawCompare() {
       .concat(series.map(x => ({name: x.name, type: 'line', xAxisIndex: 1, yAxisIndex: 1, data: dd(x.nav), symbol: 'none', lineStyle: {width: 1, color: x.color, type: x.k === 'global' ? 'dashed' : 'solid'}, tooltip: {show: false}}))),
   }, narrow() ? 420 : 500);
 }
+// ---------------------------------------------------------------- Institutions vs our rule (lab.json)
+const LAB_COLORS = {ours: '#257de0', blackrock: '#1d1d1f', vanguard: '#b5332e', yale: '#6a4ce2', all_weather: '#d9a21b', us_6040: '#8e8e93', variant: '#c9d8ef'};
+const LAB_GROUPS = [['blackrock', 'BlackRock AOK to AOA'], ['vanguard', 'Vanguard LifeStrategy'],
+  ['yale', 'Yale-style'], ['all_weather', 'All Weather-style'], ['us_6040', 'US 60/40']];
+const instById = id => LAB.institutions.find(x => x.id === id);
+function labVerdict(m) {
+  const ds = m.ours.sharpe - m.inst.sharpe;
+  if (ds > 0 && m.p_sharpe < 0.10) return ['pos', 'Better, significant'];
+  if (ds > 0) return ['pos', 'Ahead, p ≥ 0.10'];
+  return ['neg', 'Behind'];
+}
+function renderLab() {
+  $('#cmode-body').innerHTML = `<div id="lab"><p class="loading">Loading the lab…</p></div>`;
+  loadLab().then(drawLab).catch(err => { $('#lab').innerHTML = `<p class="status error">${esc(err.message)}</p>`; });
+}
+function drawLab() {
+  const L = LAB, per = state.lper, S = L.stats[per], [p0, p1] = L.periods[per];
+  const M = S.matched, ids = L.institutions.map(x => x.id);
+  const ahead = ids.filter(i => M[i].ours.sharpe > M[i].inst.sharpe).length;
+  const sig = ids.filter(i => labVerdict(M[i])[1] === 'Better, significant').length;
+  const shallower = ids.filter(i => M[i].ours.max_drawdown > M[i].inst.max_drawdown).length;
+  const moreRet = ids.filter(i => M[i].ours.cagr > M[i].inst.cagr).length;
+  const tgt = state.ltarget, avg = L.ours_avg[per][tgt], now = L.ours_now[tgt];
+  const cols = ['blackrock_60', 'vanguard_60', 'yale', 'all_weather', 'us_6040'];
+  const held = r => Object.entries(r).filter(([k, v]) => k !== 'cash' && v > 0.005).length;
+  $('#lab').innerHTML = `
+  <div class="card controls"><div><label>Period</label>${segs('lper', [['holdout', `${p0Of('holdout')}-now (holdout)`], ['design', `${p0Of('design')}-${L.periods.design[1].slice(0, 4)} (design)`], ['full', `${p0Of('full')}-now`]], per)}</div>
+    <div><label>Chart</label>${segs('lview', [['ret', 'Return vs risk'], ['dd', 'Biggest fall vs risk']], state.lview)}</div></div>
+
+  <div class="card"><div class="row-head"><div><h2>${state.lview === 'ret' ? 'Return vs risk' : 'Biggest fall vs risk'}, ${p0.slice(0, 7)} to ${p1.slice(0, 7)}</h2>
+    <p class="sub">${state.lview === 'ret' ? 'Each dot is one portfolio. Further left is less risky, higher is more return, so up and to the left is better.' : 'Each dot is one portfolio. Higher means a smaller worst fall from a peak, so up and to the left is better.'}
+    The blue line is our rule at risk targets from 3% to 14%. Real fund returns are net of their fees.</p></div>
+    <label class="tiny nowrap"><input type="checkbox" id="lvar" ${state.lvariants ? 'checked' : ''}> show the 7 variants we did not pick</label></div>
+    <div id="lab-scatter" class="chart"></div></div>
+
+  <div class="kpis">
+    <div class="kpi"><span>Higher Sharpe at the same risk</span><strong>${ahead} of ${ids.length}</strong><small>${sig} significant at 10%</small></div>
+    <div class="kpi"><span>Smaller worst fall</span><strong>${shallower} of ${ids.length}</strong><small>at the same or lower volatility</small></div>
+    <div class="kpi"><span>Higher return</span><strong>${moreRet} of ${ids.length}</strong><small>at the same or lower volatility</small></div>
+    <div class="kpi"><span>Our rule</span><strong>${esc(L.meta.name)}</strong><small>${esc(L.meta.chosen_label)}</small></div></div>
+
+  <div class="card"><h2>Head to head at the same risk</h2>
+    <p class="sub">For each portfolio, our rule at the highest risk target whose realized volatility over the same months is not higher. p is the chance of seeing our Sharpe edge by luck (stationary bootstrap, 12-month blocks).</p>
+    <div class="scroll-x"><table class="table"><thead><tr><th class="left">Portfolio</th><th>Return</th><th>Volatility</th><th>Biggest fall</th><th class="left">Our rule</th><th>Return</th><th>Volatility</th><th>Biggest fall</th><th>Sharpe them / us</th><th>p</th><th class="left">Verdict</th></tr></thead>
+    <tbody>${ids.map(i => { const x = instById(i), m = M[i], [cls, txt] = labVerdict(m);
+      return `<tr><td class="left"><i class="swatch" style="background:${LAB_COLORS[x.group]}"></i><b>${esc(x.name)}</b><div class="tiny">${esc(x.kind)}${m.from > p0 ? `, from ${m.from.slice(0, 7)}` : ''}</div></td>
+        <td>${pct(m.inst.cagr)}</td><td>${pct(m.inst.vol)}</td><td>${pct(m.inst.max_drawdown)}</td>
+        <td class="left nowrap">target ${Math.round(m.target * 100)}%</td><td class="${m.ours.cagr >= m.inst.cagr ? 'pos' : 'neg'}">${pct(m.ours.cagr)}</td><td>${pct(m.ours.vol)}</td><td class="${m.ours.max_drawdown >= m.inst.max_drawdown ? 'pos' : 'neg'}">${pct(m.ours.max_drawdown)}</td>
+        <td class="nowrap">${m.inst.sharpe.toFixed(2)} / <b>${m.ours.sharpe.toFixed(2)}</b></td><td>${m.p_sharpe.toFixed(2)}</td><td class="left ${cls} nowrap">${txt}</td></tr>`; }).join('')}</tbody></table></div>
+    <p class="note">BlackRock's funds start in Nov 2008; before that the same sleeves are used with weights estimated from each fund's own returns. Yale-style and All Weather-style are public recipes rebuilt from index funds, not the real Yale portfolio or Bridgewater's fund.</p></div>
+
+  <div class="card"><div class="row-head"><div><h2>Growth of $10,000 against one portfolio</h2><p class="sub">Our rule at the matched risk target. Drawdown from the previous high below.</p></div>
+    <div>${segs('lpick', [['blackrock_60', 'BlackRock AOR'], ['vanguard_60', 'Vanguard 60/40'], ['yale', 'Yale-style'], ['all_weather', 'All Weather'], ['us_6040', 'US 60/40']], state.lpick)}</div></div>
+    <div id="lab-growth" class="chart"></div></div>
+
+  <div class="card"><div class="row-head"><div><h2>What each one holds</h2><p class="sub">Share of the portfolio in each building block. Our rule changes every month; "average" is over the period chosen above, "today" is next month's weights.</p></div>
+    <div><label class="tiny">Our risk target</label>${segs('ltgt', [['6', '6%'], ['9', '9%'], ['12', '12%']], tgt)}</div></div>
+    <div class="scroll-x"><table class="table"><thead><tr><th class="left">Building block</th>${cols.map(c => `<th>${esc(instById(c).ticker)}</th>`).join('')}<th>Ours, average</th><th>Ours, today</th></tr></thead>
+    <tbody>${L.rows.map(([k, label]) => `<tr><td class="left">${esc(label)}</td>${cols.map(c => holdCell(instById(c).holdings[k])).join('')}${holdCell(avg[k], true)}${holdCell(now.rows[k], true)}</tr>`).join('')}
+      <tr class="total"><td class="left">Asset classes held</td>${cols.map(c => `<td>${held(instById(c).holdings)}</td>`).join('')}<td>${held(avg)}</td><td>${held(now.rows)}</td></tr></tbody></table></div>
+    <p class="note">Today the trend test passes for ${Object.entries(now.trend_on).filter(([, v]) => v).map(([k]) => esc(L.sleeves[k].label)).join(', ')}.
+    Our rule only spreads money over the Yale-style blocks that pass, so when bonds, TIPS and REITs are all in a downtrend it holds stocks and cash. Holdings for BlackRock are ${esc(instById('blackrock_60').holdings_note)}; Vanguard's are its ${esc(instById('vanguard_60').holdings_note)}.</p></div>
+
+  <div class="card"><h2>Crises</h2><p class="sub">Peak-to-trough loss inside each window.</p>
+    <div class="scroll-x"><table class="table"><thead><tr><th class="left">Crisis</th>${cols.map(c => `<th>${esc(instById(c).ticker)}</th>`).join('')}<th>Ours 6%</th><th>Ours 9%</th><th>Ours 12%</th></tr></thead>
+    <tbody>${Object.entries(L.crises).map(([c, x]) => `<tr><td class="left">${esc(c)}</td>${cols.map(k => crisisCell(x.inst[k])).join('')}${['6', '9', '12'].map(t => crisisCell(x.ours[t])).join('')}</tr>`).join('')}</tbody></table></div>
+    <p class="note">The 2000-02 window starts in Jul 2000, the start of the lab data. BlackRock's numbers before Nov 2008 are the reconstruction.</p></div>
+
+  ${labMethodHtml()}`;
+  bindSegs('lper', v => { state.lper = v; drawLab(); });
+  bindSegs('lview', v => { state.lview = v; drawLab(); });
+  bindSegs('lpick', v => { state.lpick = v; drawLabGrowth(); });
+  bindSegs('ltgt', v => { state.ltarget = v; drawLab(); });
+  $('#lvar').addEventListener('change', e => { state.lvariants = e.target.checked; drawLabScatter(); });
+  drawLabScatter();
+  drawLabGrowth();
+}
+const p0Of = per => LAB.periods[per][0].slice(0, 4);
+const holdCell = (v, ours = false) => !v || v < 0.0005 ? '<td class="muted">–</td>' :
+  `<td><span class="cellchip" style="background:${ours ? '#257de0' : '#1d1d1f'}${Math.round(20 + 200 * Math.min(v, 1)).toString(16).padStart(2, '0')};color:${v > .45 ? '#fff' : '#1d1d1f'}">${pct(v, 0)}</span></td>`;
+const crisisCell = f => f === null || f === undefined ? '<td class="muted">–</td>' : `<td><span class="cellchip" style="${divColor(f / .5)}">${pct(f)}</span></td>`;
+function drawLabScatter() {
+  const L = LAB, per = state.lper, S = L.stats[per], yKey = state.lview === 'ret' ? 'cagr' : 'max_drawdown';
+  const pt = (s, name, extra = {}) => ({value: [s.vol * 100, s[yKey] * 100], name, s, ...extra});
+  const series = [];
+  if (state.lvariants) L.variants.filter(v => !v.chosen).forEach(v => series.push({name: 'Other variants', type: 'line', symbol: 'circle', symbolSize: 4, z: 1,
+    lineStyle: {color: LAB_COLORS.variant, width: 1.2}, itemStyle: {color: LAB_COLORS.variant},
+    data: L.targets.map(t => { const [vol, cagr, sh, dd] = v.periods[per][t]; return pt({vol, cagr, sharpe: sh, max_drawdown: dd}, v.label); })}));
+  series.push({name: 'Our rule', type: 'line', symbol: 'circle', symbolSize: 7, z: 5, lineStyle: {color: LAB_COLORS.ours, width: 3}, itemStyle: {color: LAB_COLORS.ours},
+    label: {show: true, position: 'top', color: LAB_COLORS.ours, fontSize: 10, formatter: p => ['3', '6', '9', '12', '14'].includes(L.targets[p.dataIndex]) ? L.targets[p.dataIndex] + '%' : ''},
+    data: L.targets.map(t => pt(S.ours[t], `Our rule, target ${t}%`))});
+  for (const [g, gname] of LAB_GROUPS) {
+    const xs = L.institutions.filter(x => x.group === g);
+    series.push({name: gname, type: xs.length > 1 ? 'line' : 'scatter', symbol: g === 'us_6040' ? 'diamond' : 'rect', symbolSize: 11, z: 4,
+      lineStyle: {color: LAB_COLORS[g], width: 1.5, type: 'dashed'}, itemStyle: {color: LAB_COLORS[g]},
+      label: {show: true, position: g === 'vanguard' ? 'left' : 'right', color: LAB_COLORS[g], fontSize: 11, fontWeight: 600, formatter: p => p.data.short},
+      data: xs.map(x => pt(S.inst[x.id], x.name, {short: x.group === 'blackrock' || x.group === 'vanguard' ? x.ticker : x.ticker.replace('-style', '')}))});
+  }
+  const all = series.flatMap(s => s.data.map(d => d.value));
+  const xs = all.map(v => v[0]), ys = all.map(v => v[1]);
+  draw('lab-scatter', {
+    legend: {top: 0, left: 0, textStyle: {color: '#6e6e73', fontSize: 11}, data: ['Our rule', ...LAB_GROUPS.map(g => g[1])]},
+    tooltip: {...TIP, trigger: 'item', formatter: p => { const s = p.data.s; return `<b>${esc(p.data.name)}</b><br>Return ${pct(s.cagr)} a year<br>Volatility ${pct(s.vol)}<br>Sharpe ${s.sharpe.toFixed(2)}<br>Biggest fall ${pct(s.max_drawdown)}`; }},
+    grid: {left: 8, right: 30, top: narrow() ? 104 : 56, bottom: 30, containLabel: true},
+    xAxis: {type: 'value', name: 'Volatility a year', nameLocation: 'middle', nameGap: 26, min: Math.floor(Math.min(...xs)) - .5, max: Math.ceil(Math.max(...xs)) + .5, ...AXIS, axisLabel: {color: '#6e6e73', formatter: v => v + '%'}},
+    yAxis: {type: 'value', name: state.lview === 'ret' ? 'Return a year' : 'Biggest fall', min: Math.floor(Math.min(...ys) - .5), max: Math.ceil(Math.max(...ys) + .5), ...AXIS, axisLabel: {color: '#6e6e73', formatter: v => v + '%'}},
+    series,
+  }, narrow() ? 480 : 480);
+}
+function drawLabGrowth() {
+  const L = LAB, per = state.lper, [p0] = L.periods[per], i0 = L.dates.indexOf(p0), id = state.lpick, m = L.stats[per].matched[id];
+  const t = String(Math.round(m.target * 100)), inst = instById(id);
+  const ri = L.returns[id].slice(i0), ro = L.returns['ours_' + t].slice(i0), dates = L.dates.slice(i0);
+  const navOf = r => { let v = 1; return r.map(x => (v *= 1 + (x ?? 0))); };
+  const dd = nav => { let pk = 1; return nav.map(v => { pk = Math.max(pk, v); return v / pk - 1; }); };
+  const a = 10000, ni = navOf(ri), no = navOf(ro);
+  const sr = [{name: `Our rule, target ${t}%`, nav: no, color: LAB_COLORS.ours}, {name: inst.name, nav: ni, color: LAB_COLORS[inst.group]}];
+  draw('lab-growth', {
+    legend: {top: 0, left: 0, textStyle: {color: '#6e6e73'}},
+    tooltip: {...TIP, trigger: 'axis', formatter: ps => `<b>${dates[ps[0].dataIndex]}</b><br>` + ps.filter(p => p.seriesIndex < 2).map(p => `${p.marker}${esc(p.seriesName)}: ${usd(p.value)}`).join('<br>')},
+    grid: [{left: 8, right: 16, top: 34, height: '56%', containLabel: true}, {left: 8, right: 16, top: '72%', bottom: 26, containLabel: true}],
+    axisPointer: {link: [{xAxisIndex: 'all'}]},
+    xAxis: [{type: 'category', data: dates, boundaryGap: false, ...AXIS, axisLabel: {show: false}}, {type: 'category', gridIndex: 1, data: dates, boundaryGap: false, ...AXIS}],
+    yAxis: [{type: 'log', min: Math.min(...ni, ...no) * a * .95, ...AXIS, axisLabel: {color: '#6e6e73', formatter: short$}},
+      {type: 'value', gridIndex: 1, max: 0, ...AXIS, axisLabel: {color: '#6e6e73', formatter: v => Math.round(v * 100) + '%'}}],
+    series: sr.map(x => ({name: x.name, type: 'line', data: x.nav.map(v => v * a), symbol: 'none', lineStyle: {width: 2, color: x.color}, itemStyle: {color: x.color}}))
+      .concat(sr.map(x => ({name: x.name, type: 'line', xAxisIndex: 1, yAxisIndex: 1, data: dd(x.nav), symbol: 'none', lineStyle: {width: 1, color: x.color}, tooltip: {show: false}}))),
+  }, narrow() ? 380 : 440);
+}
+function labMethodHtml() {
+  const L = LAB, H = L.stats.holdout.matched, ids = L.institutions.map(x => x.id), D = L.design;
+  const ddGain = ids.map(i => H[i].ours.max_drawdown - H[i].inst.max_drawdown), retGap = ids.map(i => H[i].ours.cagr - H[i].inst.cagr);
+  const rng = a => `${(100 * Math.min(...a)).toFixed(1)} to ${(100 * Math.max(...a)).toFixed(1)}`;
+  const sw = L.institutions.filter(x => x.group === 'blackrock').map(x => `${x.ticker} R² ${x.style.r2.toFixed(2)}`).join(', ');
+  return `<div class="grid2 section">
+  <div class="card"><h2>How our rule works</h2>
+    <p>Same 13 building blocks the institutions use (index funds for US large, mid and small caps, developed and emerging stocks, US and non-US bonds, TIPS, REITs, long and intermediate Treasuries, commodities and gold), plus T-bills. Each month end, using only data up to then:</p>
+    <ol class="tiny" style="line-height:1.6;padding-left:18px">
+      <li><b>Trend.</b> A block is held only if its return over the past 12 months, skipping the last one, beat T-bills (Moskowitz, Ooi and Pedersen 2012).</li>
+      <li><b>Split.</b> Money goes to the blocks that pass in Yale-style proportions (Swensen 2005), renormalised.</li>
+      <li><b>Risk budget.</b> The mix is scaled so its forecast volatility equals your target (EWMA volatility with a 3-month half-life, correlations with 24 months). The rest sits in T-bills. No borrowing, no shorting.</li>
+      <li><b>Costs.</b> 10 bp per dollar traded, on top of the funds' own fees.</li></ol>
+    <p class="tiny">The rule was picked from 8 written-down variants (two trend tests, two ways to split, two volatility speeds) on ${L.periods.design[0].slice(0, 4)}-${L.periods.design[1].slice(0, 4)} data only, then frozen before the holdout was run. <a href="${REPO}/blob/main/${L.meta.protocol}" target="_blank" rel="noopener">Protocol</a>.</p></div>
+  <div class="card"><h2>What the test found</h2>
+    <p>Holdout ${L.periods.holdout[0].slice(0, 7)} to ${L.meta.last.slice(0, 7)}, at the same or lower volatility than each portfolio:</p>
+    <ul class="tiny" style="line-height:1.6;padding-left:18px">
+      <li><b>Smaller falls, every time.</b> Worst fall shallower by ${rng(ddGain)} percentage points.</li>
+      <li><b>Return: mixed.</b> Our return minus theirs: ${rng(retGap)} points a year. Ahead of the most cautious funds, Yale-style and All Weather-style; behind the 40/60, 60/40 and 80/20 funds and the US 60/40 in a long US stock bull market.</li>
+      <li><b>No win is statistically clear.</b> No Sharpe gain has p below 0.10, so by the protocol none counts as a win.</li>
+      <li><b>Picking the variant was not robust.</b> Probability of backtest overfitting ${D.pbo} (above 0.5 means the in-sample best usually lands in the bottom half out of sample); deflated Sharpe ratio ${D.dsr}. In the holdout the chosen variant was not the best of the 8.</li>
+      <li><b>One known weakness.</b> When no stocks pass the trend test and bonds alone cannot reach the target, the rule puts everything in the most volatile block left. In Oct 2008 that was 100% TIPS, which fell 8.8% that month. We left this in rather than fix it after seeing the result.</li></ul>
+    <p class="tiny">BlackRock reconstruction before Nov 2008: weights from style analysis (Sharpe 1992) on 2008-2026 returns, ${sw}.</p></div></div>`;
+}
+
 const MODEL_NOTES = {
   core: 'Strength: the best record at the same risk, with the smallest falls. Weakness: everything rides on US stocks and US Treasuries; it lost to the plain mix in quick crash-and-rebound years.',
   diversified: 'Strength: does not depend on one country or one bond market; gold and non-US stocks help in inflation or a weak dollar. Weakness: non-US stocks lagged after 2010 and it trades more. It did not beat Core in the test.',
