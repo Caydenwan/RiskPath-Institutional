@@ -1,0 +1,42 @@
+name: v4 multi-asset data and model
+# Builds the v4 monthly history (Ken French, FRED via asset_history.csv, World Bank gold, GLD),
+# then reruns the frozen v4 model. The design-stage grid is never rerun here.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '7 15 8 * *'   # monthly, after asset-history.yml has refreshed asset_history.csv
+  push:
+    paths:
+      - riskpath_quant/v4_data.py
+      - .github/workflows/v4.yml
+permissions:
+  contents: write
+concurrency:
+  group: v4-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r riskpath_quant/requirements.txt yfinance
+      - name: Build v4 history
+        run: cd riskpath_quant && python v4_data.py
+      - name: Commit derived history
+        shell: bash
+        run: |
+          set -euo pipefail
+          git add riskpath_quant/data/v4_history.csv riskpath_quant/data/v4_history_provenance.json
+          if git diff --cached --quiet; then
+            echo 'No changes.'
+          else
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m 'Refresh v4 history [skip ci]'
+            git pull --rebase
+            git push
+          fi
