@@ -104,6 +104,16 @@ def holdout() -> None:
     for c, (lo, hi) in CRISES.items():
         res['crises'][c] = {'ours': {f'{int(round(tv * 100))}': _r(window_drawdown(m['ret'], lo, hi)) for tv, m in ours.items()},
                             'inst': {k: _r(window_drawdown(r.dropna(), lo, hi)) for k, r in pts.items()}}
+    res['average_weights'] = {}
+    for name, (lo, hi) in PERIODS.items():
+        res['average_weights'][name] = {f'{int(round(tv * 100))}': {a: _r(v) for a, v in m.loc[lo:hi, M.ASSETS + ['CASH']].mean().items()}
+                                        for tv, m in ours.items()}
+    res['variants'] = []
+    for q in M.GRID:
+        runs = ours if q == p else all_targets(h, q)[0]
+        res['variants'].append({'params': asdict(q), 'label': q.label(), 'chosen': q == p,
+                                'periods': {name: {f'{int(round(tv * 100))}': {k: _r(v) for k, v in stats(m['ret'].loc[lo:hi], cash).items()}
+                                                   for tv, m in runs.items()} for name, (lo, hi) in PERIODS.items()}})
     res['weights_now'] = {f'{int(round(tv * 100))}': M.weights_now(h, tv, p, prep) for tv in M.TARGETS}
     (OUT / 'inst_research.json').write_text(json.dumps(res, indent=1))
     for k, v in res['periods']['holdout']['matched'].items():

@@ -1,5 +1,6 @@
 name: institutional lab data
-# Month-end prices of index funds and the real BlackRock / Vanguard allocation funds.
+# Month-end prices of index funds and the real BlackRock / Vanguard allocation funds, then the frozen
+# comparison and the Compare page data.
 on:
   workflow_dispatch:
   schedule:
@@ -7,6 +8,9 @@ on:
   push:
     paths:
       - riskpath_quant/inst_fetch.py
+      - riskpath_quant/inst_model.py
+      - riskpath_quant/inst_research.py
+      - riskpath_quant/inst_site.py
       - .github/workflows/institutional.yml
 permissions:
   contents: write
@@ -24,11 +28,17 @@ jobs:
           python-version: '3.11'
       - run: python -m pip install -r riskpath_quant/requirements.txt yfinance
       - run: cd riskpath_quant && python inst_fetch.py
+      - name: Tests
+        run: cd riskpath_quant && python -m pytest -q test_inst_model.py
+      - name: Frozen rule on the growing holdout (the design grid is never rerun here)
+        run: cd riskpath_quant && python inst_research.py holdout
+      - name: Website data
+        run: cd riskpath_quant && python inst_site.py
       - name: Commit
         shell: bash
         run: |
           set -euo pipefail
-          git add riskpath_quant/data/inst_prices.csv riskpath_quant/data/inst_prices_provenance.json
+          git add riskpath_quant/data/inst_prices.csv riskpath_quant/data/inst_prices_provenance.json riskpath_quant/long_history_outputs/inst_research.json web/data/lab.json
           if git diff --cached --quiet; then echo 'No changes.'; else
             git config user.name 'github-actions[bot]'
             git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
