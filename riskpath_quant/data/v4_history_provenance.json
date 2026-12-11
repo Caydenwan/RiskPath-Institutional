@@ -1,0 +1,27 @@
+{
+  "built_utc": "2026-12-11T14:47:04+00:00",
+  "first": "1975-01-31",
+  "last": "2026-10-31",
+  "months": 622,
+  "sources": {
+    "intl_indices": {
+      "url": "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/F-F_International_Indices.zip",
+      "sha256": "6292f7eadfbd7f7dbe9a3fd08d4181f59509973ee4a222040c34b0e4223a687b"
+    },
+    "gold_monthly": {
+      "url": "https://raw.githubusercontent.com/datasets/gold-prices/main/data/monthly.csv",
+      "sha256": "f2a3b3655a7a9d8016fd777b8574a6a68967e810486d617fd9ffb2f6ea875aa2"
+    }
+  },
+  "gld": {
+    "source": "Yahoo Finance adjusted close, month-end",
+    "months": 264
+  },
+  "checks": {
+    "intl_overlap_months": 426,
+    "intl_overlap_correlation": 0.9968,
+    "intl_overlap_mean_gap_bp_month": 2.88,
+    "gold_avg_vs_gld_months": 264,
+    "gold_avg_vs_gld_vol_ratio": 0.7861
+  }
+}
