@@ -126,3 +126,19 @@ published as research. Either way, every number above is published.
 Adding non-US stocks will likely lower return after 2010. Gold and long Treasuries should cut
 drawdowns in slow bear markets and in 2008, but long Treasuries hurt in 2022. The diversified model
 should be at least as smooth as v3 at the same risk; whether it earns more is open.
+
+## Amendment 1 (made before the design grid was run)
+
+Step 6 as first written (the unlevered portfolio closest in risk to the levered anchor) underspent the
+budget at high levels. In a smoke test of one variant (R-slow, A-ERC, no overlays) on the design
+period, level 90 realized 10.9% volatility against a budget near 14%, and levels 60 to 100 held
+almost the same portfolio. That makes the risk levels meaningless at the top, so step 6 is replaced
+before any variant is scored:
+
+6. Final weights. If the anchor scaled to the budget fits in 100% of capital, hold it and keep the rest
+   in T-bills. Otherwise stay fully invested and move money from the anchor toward its growth sleeve
+   (its stock holdings; if no stock passes the trend rule, the most volatile asset it holds) until
+   forecast volatility reaches the budget, or the growth sleeve is all that is left.
+
+The smoke test also showed that variant's design-period level-60 Sharpe ratio (about 0.47). No other
+design-period or holdout number was looked at before the grid.
