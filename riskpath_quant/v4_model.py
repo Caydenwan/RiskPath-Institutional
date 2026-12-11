@@ -103,7 +103,9 @@ def risk_inputs(h: pd.DataFrame, risk: str) -> np.ndarray:
     c = ewma(zz, CORR_HALFLIFE, 24).reshape(T, n, n)
     d = np.sqrt(np.einsum('tii->ti', c))
     corr = c / d[:, :, None] / d[:, None, :]
-    return corr * vol[:, :, None] * vol[:, None, :]
+    cov = corr * vol[:, :, None] * vol[:, None, :]
+    cov[:23] = np.nan                         # warm-up: fewer than 24 months behind the correlation estimate
+    return cov
 
 
 def stress_corr(cov: np.ndarray, floor: float = STRESS_FLOOR) -> np.ndarray:
@@ -154,23 +156,29 @@ def absorption_cut(h: pd.DataFrame) -> np.ndarray:
 # Portfolio construction
 # ---------------------------------------------------------------------------------------------
 
-def erc(cov: np.ndarray, iters: int = 500) -> np.ndarray:
-    """Equal risk contribution weights (sum 1), by the cyclical coordinate method."""
+def erc(cov: np.ndarray, iters: int = 100) -> np.ndarray:
+    """Equal risk contribution weights (sum 1). Newton's method on Spinu's (2013) convex problem
+    min 0.5 y'Cy - sum(log y) / n, whose solution has equal risk contributions; w = y / sum(y)."""
     n = len(cov)
-    w = 1 / np.sqrt(np.diag(cov))
-    w /= w.sum()
+    if n == 1:
+        return np.ones(1)
+    cov = cov / np.mean(np.diag(cov))           # scale-free; the solution's direction does not change
     b = np.full(n, 1 / n)
+    y = 1 / np.sqrt(np.diag(cov))
+    y *= np.sqrt(1 / (y @ cov @ y))
+    f = lambda y: 0.5 * y @ cov @ y - b @ np.log(y)
     for _ in range(iters):
-        w_old = w.copy()
-        for i in range(n):
-            s = cov[i] @ w - cov[i, i] * w[i]
-            # solve cov_ii w_i^2 + s w_i - b_i (w' cov w) = 0 for w_i > 0
-            var = w @ cov @ w
-            w[i] = (-s + np.sqrt(s * s + 4 * cov[i, i] * b[i] * var)) / (2 * cov[i, i])
-        w /= w.sum()
-        if np.abs(w - w_old).max() < 1e-10:
+        g = cov @ y - b / y
+        if np.abs(g).max() < 1e-12:
             break
-    return w
+        step = np.linalg.solve(cov + np.diag(b / y ** 2), g)
+        t = 1.0
+        while (y - t * step <= 0).any() or f(y - t * step) > f(y) - 1e-4 * t * g @ step:
+            t /= 2
+            if t < 1e-12:
+                break
+        y = y - t * step
+    return y / y.sum()
 
 
 def hrp(cov: np.ndarray) -> np.ndarray:
@@ -248,7 +256,7 @@ class Prepared:
         cov = risk_inputs(h, p.risk)
         if p.stress:
             infl = h['INFLATION'].shift(1).to_numpy()      # CPI is published about a month later
-            cov = np.array([stress_corr(c) if (not np.isnan(i) and i >= STRESS_INFLATION) else c
+            cov = np.array([stress_corr(c) if (not np.isnan(i) and i >= STRESS_INFLATION and not np.isnan(c).any()) else c
                             for c, i in zip(cov, infl)])
         self.cov = cov
         self.on = trend_on(h) if p.trend else np.ones((len(h), len(ASSETS)))
@@ -256,7 +264,7 @@ class Prepared:
         self.anchor = np.zeros((len(h), len(ASSETS)))
         for t in range(len(h)):
             act = self.on[t] > 0
-            if not act.any():
+            if not act.any() or np.isnan(cov[t]).any():
                 continue
             sub = cov[t][np.ix_(act, act)]
             self.anchor[t, act] = hrp(sub) if p.anchor == 'hrp' else erc(sub)

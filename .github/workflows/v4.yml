@@ -8,6 +8,8 @@ on:
   push:
     paths:
       - riskpath_quant/v4_data.py
+      - riskpath_quant/v4_model.py
+      - riskpath_quant/v4_research.py
       - .github/workflows/v4.yml
 permissions:
   contents: write
@@ -26,17 +28,21 @@ jobs:
       - run: python -m pip install -r riskpath_quant/requirements.txt yfinance
       - name: Build v4 history
         run: cd riskpath_quant && python v4_data.py
-      - name: Commit derived history
+      - name: Tests
+        run: cd riskpath_quant && python -m pytest -q test_v4_model.py
+      - name: Frozen v4 on the growing holdout
+        run: cd riskpath_quant && python v4_research.py holdout
+      - name: Commit derived history and results
         shell: bash
         run: |
           set -euo pipefail
-          git add riskpath_quant/data/v4_history.csv riskpath_quant/data/v4_history_provenance.json
+          git add riskpath_quant/data/v4_history.csv riskpath_quant/data/v4_history_provenance.json riskpath_quant/long_history_outputs/v4_research.json
           if git diff --cached --quiet; then
             echo 'No changes.'
           else
             git config user.name 'github-actions[bot]'
             git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-            git commit -m 'Refresh v4 history [skip ci]'
+            git commit -m 'Refresh v4 history and holdout [skip ci]'
             git pull --rebase
             git push
           fi
