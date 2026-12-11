@@ -6,9 +6,9 @@ F = 'https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/'
 FRED = 'https://fred.stlouisfed.org/graph/fredgraph.csv?id='
 BB = 'https://api.statistiken.bundesbank.de/rest/download/BBEX3/'
 C = {
-    'gold_pm': FRED + 'GOLDPMGBD228NLBM',
-    'gold_am': FRED + 'GOLDAMGBD228NLBM',
-    'intl_indices_b': F + 'F-F_International_Indices.zip',
+    'lbma_gold_pm': 'https://prices.lbma.org.uk/json/gold_pm.json',
+    'lbma_gold_am': 'https://prices.lbma.org.uk/json/gold_am.json',
+    'dev_ex_us': F + 'Developed_ex_US_3_Factors_CSV.zip',
 }
 out = Path('probe'); out.mkdir(exist_ok=True)
 for k, url in C.items():
@@ -30,9 +30,3 @@ for k, url in C.items():
     except Exception as e:
         print(f'=== {k} FAIL {e!r}')
 
-try:
-    import yfinance as yf
-    d = yf.download('GLD', start='2004-11-01', auto_adjust=True, progress=False)
-    print('GLD rows', len(d), d.index[0], d.index[-1])
-except Exception as e:
-    print('yfinance FAIL', e)
