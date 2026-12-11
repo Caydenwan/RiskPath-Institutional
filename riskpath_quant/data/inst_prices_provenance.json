@@ -1,5 +1,5 @@
 {
- "built_utc": "2026-12-11T20:51:48+00:00",
+ "built_utc": "2026-12-11T21:02:55+00:00",
  "source": "Yahoo Finance via yfinance, auto_adjust=True (dividends reinvested), month-end close",
  "tickers": {
   "VFINX": "Vanguard 500 Index (US large cap)",
