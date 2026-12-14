@@ -80,3 +80,13 @@ def test_real_history_is_complete_and_monthly():
     assert (months[1:].asi8 - months[:-1].asi8 == 1).all()
     assert h.index[0] <= pd.Timestamp('1962-03-31')
     assert (h['VOL1m_EQ'].dropna() > 0).all()
+
+
+def test_drawdown_counts_a_loss_in_the_first_month():
+    import numpy as np
+    import pandas as pd
+    from asset_model import stats
+    from asset_research import max_drawdown
+    r = pd.Series([-0.2, 0.1], index=pd.date_range('2000-01-31', periods=2, freq='ME'))
+    assert max_drawdown(r.to_numpy()) == np.float64(-0.2) or abs(max_drawdown(r.to_numpy()) + 0.2) < 1e-12
+    assert abs(stats(r, r * 0)['max_drawdown'] + 0.2) < 1e-12

@@ -567,7 +567,13 @@ function drawResearch() {
       <p class="note">One-sided bootstrap p-values for the Sharpe gain (stationary bootstrap, 12-month blocks): holdout ${Object.entries(R.periods.holdout.p_value).map(([k, v]) => `level ${k} ${v.toFixed(2)}`).join(', ')};
       full period ${Object.entries(R.periods.full.p_value).map(([k, v]) => `level ${k} ${v.toFixed(2)}`).join(', ')}. Suggestive, not conclusive.</p>
 
-      <h3 class="mt">Same realized risk</h3><p class="sub">The model runs below its budget on average, so compare it with a benchmark of equal realized volatility, ${SITE.meta.first.slice(0, 4)} to now.</p>
+      <h3 class="mt">Same realized risk, holdout ${SITE.meta.holdout_start.slice(0, 4)} to ${SITE.meta.last.slice(0, 4)}</h3><p class="sub">The model runs below its budget on average, so the fair comparison is a model level with the same or lower realized volatility than the benchmark.</p>
+      <div class="scroll-x"><table class="table"><thead><tr><th>Benchmark</th><th>Model level</th><th>Volatility</th><th>Return</th><th>Sharpe</th><th>Biggest fall</th><th>p, Sharpe / fall</th></tr></thead>
+      <tbody>${(R.equal_risk_holdout || []).map(e => `<tr><td>${e.bench_level}/${100 - e.bench_level}</td><td>${e.model_level}</td><td>${pct(e.model.vol)} <span class="muted">vs ${pct(e.bench.vol)}</span></td>
+        <td><b>${pct(e.model.cagr)}</b> <span class="muted">vs ${pct(e.bench.cagr)}</span></td><td>${e.model.sharpe.toFixed(2)} <span class="muted">vs ${e.bench.sharpe.toFixed(2)}</span></td>
+        <td>${pct(e.model.max_drawdown)} <span class="muted">vs ${pct(e.bench.max_drawdown)}</span></td><td>${e.p_sharpe.toFixed(2)} / ${e.p_drawdown.toFixed(2)}</td></tr>`).join('')}</tbody></table></div>
+      <p class="note">One-sided stationary-bootstrap p-values (12-month blocks): the probability that the gain is zero or negative. The smaller fall is the stronger result (p about 0.1); the Sharpe gain is not significant.</p>
+      <h3 class="mt">Same realized risk, ${SITE.meta.first.slice(0, 4)} to now</h3>
       <div class="scroll-x"><table class="table"><thead><tr><th>Benchmark</th><th>Model level</th><th>Volatility</th><th>Return</th><th>Sharpe</th><th>Biggest fall</th></tr></thead>
       <tbody>${R.equal_risk.map(e => `<tr><td>${e.bench_level}/${100 - e.bench_level}</td><td>${e.model_level}</td><td>${pct(e.model.vol)} <span class="muted">vs ${pct(e.bench.vol)}</span></td>
         <td><b>${pct(e.model.cagr)}</b> <span class="muted">vs ${pct(e.bench.cagr)}</span></td><td>${e.model.sharpe.toFixed(2)} <span class="muted">vs ${e.bench.sharpe.toFixed(2)}</span></td>

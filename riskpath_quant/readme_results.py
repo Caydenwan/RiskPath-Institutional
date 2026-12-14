@@ -78,11 +78,26 @@ def render(research: dict, robust: dict, site: dict) -> str:
 
     crises = '; '.join(f"{c['crisis'].split(' ')[0]} {pct(c['model'])} vs {pct(c['bench'])}" for c in robust['crises_level60'])
     L += ['', f'**Crises, level 60 vs 60/40, peak to trough:** {crises}.']
+    L += ['', '**At equal realized risk.** The model runs below its budget, so the fair test matches realized volatility: '
+              'for each benchmark, the highest model level whose volatility is no higher. One-sided stationary-bootstrap '
+              'p-values (12-month blocks) test whether the gap is above zero.', '',
+          '| Period | Model level vs benchmark | Volatility | Return a year | Sharpe | Max fall | p (Sharpe) | p (max fall) |',
+          '|---|---|---:|---:|---:|---:|---:|---:|']
+    mix = lambda lv: f'{lv}/{100 - lv}'
+    for e in robust['equal_risk_holdout']:
+        m, b = e['model'], e['bench']
+        L.append(f"| 2000-{site['meta']['last'][:4]} holdout | {e['model_level']} vs {mix(e['bench_level'])} | {pct(m['vol'])} vs {pct(b['vol'])} "
+                 f"| {pct(m['cagr'])} vs {pct(b['cagr'])} | {m['sharpe']:.2f} vs {b['sharpe']:.2f} "
+                 f"| {pct(m['max_drawdown'])} vs {pct(b['max_drawdown'])} | {e['p_sharpe']:.2f} | {e['p_drawdown']:.2f} |")
     e60 = next(e for e in robust['equal_risk_full'] if e['bench_level'] == 60)
     m, b = e60['model'], e60['bench']
-    L += ['', f"**At equal realized risk** (1965 on), model level {e60['model_level']} has {pct(m['vol'])} volatility "
-              f"against {pct(b['vol'])} for 60/40, and earns {pct(m['cagr'])} a year against {pct(b['cagr'])}, "
-              f"with a {pct(m['max_drawdown'])} worst fall against {pct(b['max_drawdown'])}."]
+    L.append(f"| 1965-{site['meta']['last'][:4]} | {e60['model_level']} vs 60/40 | {pct(m['vol'])} vs {pct(b['vol'])} "
+             f"| {pct(m['cagr'])} vs {pct(b['cagr'])} | {m['sharpe']:.2f} vs {b['sharpe']:.2f} "
+             f"| {pct(m['max_drawdown'])} vs {pct(b['max_drawdown'])} | | |")
+    pdd = [e['p_drawdown'] for e in robust['equal_risk_holdout']]
+    psh = [e['p_sharpe'] for e in robust['equal_risk_holdout']]
+    L += ['', f"At the same risk the model earned more and fell about half as far. The smaller fall is the stronger result "
+              f"(p {min(pdd):.2f} to {max(pdd):.2f}); the Sharpe gain is not significant (p {min(psh):.2f} to {max(psh):.2f})."]
 
     variants = research['all_variants_holdout']
     beat = sum(v['holdout_sharpe_gain'] > 0 for v in variants)
