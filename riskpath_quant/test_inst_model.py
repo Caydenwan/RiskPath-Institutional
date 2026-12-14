@@ -78,3 +78,13 @@ def test_lab_window_has_every_sleeve_but_commodities_from_the_start():
     assert set(missing[missing > 0].index) <= {'CMDTY'}
     assert lab['CMDTY'].first_valid_index() == pd.Timestamp('2002-08-31')
     assert funds['AOR'].first_valid_index() <= pd.Timestamp(M.BLACKROCK_REAL_START)
+
+
+@pytest.mark.skipif(not HAVE_DATA, reason='needs data/inst_prices.csv')
+def test_a_new_sleeve_never_blanks_the_forecast():
+    """Once the lab starts, every month has a risk forecast (TIPS and commodities join mid-way)."""
+    h, _ = M.load()
+    for p in (M.Params(3, '12-1', 'yale'), M.Params(6, '12-1', 'parity')):
+        prep = M.Prepared(h, p)
+        first = h.index.searchsorted(pd.Timestamp(M.LAB_START)) - 1
+        assert all(prep.cov[t] is not None for t in range(first, len(h)))

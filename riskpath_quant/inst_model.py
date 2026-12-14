@@ -175,8 +175,6 @@ class Prepared:
         x[h['GOLD_AVG'].to_numpy(bool), ASSETS.index('GOLD')] *= 1.5 ** .5
         T, n = x.shape
         avail = ~np.isnan(x)
-        count = np.cumsum(avail, axis=0)
-        self.eligible = count >= MIN_MONTHS
         # volatility: EWMA of squared excess returns over each sleeve's own history
         lam = 0.5 ** (1 / p.halflife)
         vol = np.full((T, n), np.nan)
@@ -189,6 +187,9 @@ class Prepared:
                 vol[t, i] = max(np.sqrt(m * 12), VOL_FLOOR)
         prev = np.vstack([np.full((1, n), np.nan), vol[:-1]]) / 12 ** .5
         z = x / prev
+        # eligible once the sleeve has MIN_MONTHS volatility-scaled returns, so a new sleeve never
+        # leaves the joint correlation window short (which used to blank the whole month's forecast)
+        self.eligible = np.cumsum(~np.isnan(z), axis=0) >= MIN_MONTHS
         self.trend = self._trend(h)
         self.cov = [None] * T
         self.anchor = np.zeros((T, n))

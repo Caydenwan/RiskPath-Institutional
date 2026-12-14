@@ -74,7 +74,7 @@ What this says, plainly:
   All Weather-style; behind the 40/60, 60/40 and 80/20 funds (by 0.4 to 1.4 points a year) and the US 60/40
   (by 2.1 points) in a long US stock bull market.
 * No Sharpe gain has p below 0.10, so by the protocol none counts as a win.
-* Choosing among the 8 variants was not robust: PBO 0.88, deflated Sharpe 0.95. In the holdout the chosen
+* Choosing among the 8 variants was not robust: PBO 0.85, deflated Sharpe 0.94. In the holdout the chosen
   variant was not the best of the 8 (all 8 are shown on the page).
 * Known weakness, left in on purpose: when no stock passes the trend test and bonds alone cannot reach the target,
   the rule puts everything in the most volatile block left. In Oct 2008 that was 100% TIPS (-8.8% that month).

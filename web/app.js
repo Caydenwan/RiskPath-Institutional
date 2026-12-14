@@ -1026,9 +1026,9 @@ function drawLabScatter() {
   }, narrow() ? 480 : 480);
 }
 function drawLabGrowth() {
-  const L = LAB, per = state.lper, [p0] = L.periods[per], i0 = L.dates.indexOf(p0), id = state.lpick, m = L.stats[per].matched[id];
+  const L = LAB, per = state.lper, [p0, p1] = L.periods[per], i0 = L.dates.indexOf(p0), i1 = L.dates.indexOf(p1) + 1, id = state.lpick, m = L.stats[per].matched[id];
   const t = String(Math.round(m.target * 100)), inst = instById(id);
-  const ri = L.returns[id].slice(i0), ro = L.returns['ours_' + t].slice(i0), dates = L.dates.slice(i0);
+  const ri = L.returns[id].slice(i0, i1), ro = L.returns['ours_' + t].slice(i0, i1), dates = L.dates.slice(i0, i1);
   const navOf = r => { let v = 1; return r.map(x => (v *= 1 + (x ?? 0))); };
   const dd = nav => { let pk = 1; return nav.map(v => { pk = Math.max(pk, v); return v / pk - 1; }); };
   const a = 10000, ni = navOf(ri), no = navOf(ro);

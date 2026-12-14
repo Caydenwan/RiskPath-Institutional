@@ -92,3 +92,15 @@ reported as it is.
 The design window has two bear markets, where trend rules shine. The holdout is mostly a long US stock
 bull market, where trend rules and risk parity usually lag a fixed stock-heavy mix on return. A result
 of "lower drawdowns, similar or lower return" would be ordinary, not a failure of the test.
+
+## Corrections after the first run (code bugs, not changes to the rules)
+
+1. 2026-12-11, before the choice: the 12-1 trend rule subtracted the cash return across columns instead of
+   rows, so it held nothing. Fixed before any variant was chosen.
+2. 2026-12-14, after the holdout had been run once: a sleeve became eligible one month before it had enough
+   volatility-scaled history, which left the whole month's risk forecast empty and put every variant in cash
+   for one month (Jul 2002 when TIPS joined, Aug 2004 when commodities joined). Found by automated code
+   review. Fixed and the design stage rerun under the same rule: the same variant is chosen (score 0.556
+   against 0.556 for the 6-month version), PBO 0.85 (was 0.88), deflated Sharpe 0.94 (was 0.95). Holdout
+   results are unchanged because both months are before 2013. The 2000-02 crisis losses are larger than
+   first shown (target 9%: -12.5%, not -8.3%), because the bug had moved the portfolio to cash in Jul 2002.
