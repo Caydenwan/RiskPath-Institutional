@@ -12,49 +12,49 @@
     "anchor": "parity"
    },
    "label": "Risk parity, trend 12-1, vol half-life 6m",
-   "score": 0.5239611369505844,
+   "score": 0.5239606546324974,
    "by_target": {
     "3": {
      "cagr": 0.053543,
      "vol": 0.029457,
-     "sharpe": 1.117515,
-     "max_drawdown": -0.058901,
+     "sharpe": 1.117523,
+     "max_drawdown": -0.058902,
      "worst_12m": -0.045526
     },
     "4": {
      "cagr": 0.058702,
      "vol": 0.038317,
-     "sharpe": 0.994969,
+     "sharpe": 0.99497,
      "max_drawdown": -0.081752,
      "worst_12m": -0.06932
     },
     "5": {
      "cagr": 0.060106,
      "vol": 0.048146,
-     "sharpe": 0.828272,
-     "max_drawdown": -0.136234,
-     "worst_12m": -0.136234
+     "sharpe": 0.828271,
+     "max_drawdown": -0.136235,
+     "worst_12m": -0.136235
     },
     "6": {
      "cagr": 0.061192,
      "vol": 0.058972,
      "sharpe": 0.703456,
-     "max_drawdown": -0.187297,
-     "worst_12m": -0.187297
+     "max_drawdown": -0.187298,
+     "worst_12m": -0.187298
     },
     "7": {
      "cagr": 0.060826,
      "vol": 0.069674,
-     "sharpe": 0.600301,
+     "sharpe": 0.6003,
      "max_drawdown": -0.229982,
      "worst_12m": -0.229982
     },
     "8": {
      "cagr": 0.059727,
      "vol": 0.080166,
-     "sharpe": 0.518561,
-     "max_drawdown": -0.268304,
-     "worst_12m": -0.268304
+     "sharpe": 0.51856,
+     "max_drawdown": -0.268305,
+     "worst_12m": -0.268305
     },
     "9": {
      "cagr": 0.059112,
@@ -92,8 +92,8 @@
      "worst_12m": -0.387037
     },
     "14": {
-     "cagr": 0.045829,
-     "vol": 0.130383,
+     "cagr": 0.04583,
+     "vol": 0.130384,
      "sharpe": 0.258126,
      "max_drawdown": -0.402117,
      "worst_12m": -0.402117
@@ -107,89 +107,89 @@
     "anchor": "parity"
    },
    "label": "Risk parity, trend 12-1, vol half-life 3m",
-   "score": 0.518960471190811,
+   "score": 0.5189593180912783,
    "by_target": {
     "3": {
      "cagr": 0.055018,
      "vol": 0.030169,
-     "sharpe": 1.138408,
+     "sharpe": 1.138411,
      "max_drawdown": -0.055726,
      "worst_12m": -0.042257
     },
     "4": {
      "cagr": 0.060407,
      "vol": 0.039714,
-     "sharpe": 1.002043,
-     "max_drawdown": -0.077732,
-     "worst_12m": -0.066082
+     "sharpe": 1.002044,
+     "max_drawdown": -0.077733,
+     "worst_12m": -0.066083
     },
     "5": {
      "cagr": 0.062439,
      "vol": 0.049753,
-     "sharpe": 0.847486,
-     "max_drawdown": -0.122294,
-     "worst_12m": -0.122294
+     "sharpe": 0.847484,
+     "max_drawdown": -0.122296,
+     "worst_12m": -0.122296
     },
     "6": {
      "cagr": 0.062955,
      "vol": 0.061211,
-     "sharpe": 0.707147,
-     "max_drawdown": -0.171773,
-     "worst_12m": -0.171773
+     "sharpe": 0.707146,
+     "max_drawdown": -0.171774,
+     "worst_12m": -0.171774
     },
     "7": {
      "cagr": 0.062651,
      "vol": 0.072519,
-     "sharpe": 0.603301,
-     "max_drawdown": -0.212753,
-     "worst_12m": -0.212753
+     "sharpe": 0.603299,
+     "max_drawdown": -0.212754,
+     "worst_12m": -0.212754
     },
     "8": {
      "cagr": 0.062597,
      "vol": 0.083441,
      "sharpe": 0.533918,
-     "max_drawdown": -0.249353,
-     "worst_12m": -0.249353
+     "max_drawdown": -0.249354,
+     "worst_12m": -0.249354
     },
     "9": {
-     "cagr": 0.060863,
+     "cagr": 0.060862,
      "vol": 0.09381,
-     "sharpe": 0.467226,
+     "sharpe": 0.467225,
      "max_drawdown": -0.283153,
      "worst_12m": -0.283153
     },
     "10": {
      "cagr": 0.055665,
      "vol": 0.103465,
-     "sharpe": 0.385193,
+     "sharpe": 0.385192,
      "max_drawdown": -0.312935,
      "worst_12m": -0.312935
     },
     "11": {
-     "cagr": 0.051239,
+     "cagr": 0.051238,
      "vol": 0.111636,
-     "sharpe": 0.327151,
+     "sharpe": 0.327149,
      "max_drawdown": -0.334533,
      "worst_12m": -0.334533
     },
     "12": {
      "cagr": 0.047023,
      "vol": 0.118976,
-     "sharpe": 0.280262,
+     "sharpe": 0.280261,
      "max_drawdown": -0.351242,
      "worst_12m": -0.351242
     },
     "13": {
      "cagr": 0.044161,
      "vol": 0.125298,
-     "sharpe": 0.250445,
+     "sharpe": 0.250444,
      "max_drawdown": -0.366707,
      "worst_12m": -0.366707
     },
     "14": {
      "cagr": 0.041932,
      "vol": 0.131401,
-     "sharpe": 0.228563,
+     "sharpe": 0.228562,
      "max_drawdown": -0.381799,
      "worst_12m": -0.381799
     }
@@ -202,12 +202,12 @@
     "anchor": "parity"
    },
    "label": "Risk parity, trend sma10, vol half-life 6m",
-   "score": 0.3824579719378087,
+   "score": 0.3824588459244584,
    "by_target": {
     "3": {
      "cagr": 0.050324,
      "vol": 0.031001,
-     "sharpe": 0.964289,
+     "sharpe": 0.964297,
      "max_drawdown": -0.095043,
      "worst_12m": -0.086528
     },
@@ -221,21 +221,21 @@
     "5": {
      "cagr": 0.055528,
      "vol": 0.049557,
-     "sharpe": 0.718619,
+     "sharpe": 0.718623,
      "max_drawdown": -0.176106,
      "worst_12m": -0.175529
     },
     "6": {
      "cagr": 0.053601,
      "vol": 0.061855,
-     "sharpe": 0.557447,
+     "sharpe": 0.557449,
      "max_drawdown": -0.242755,
      "worst_12m": -0.242225
     },
     "7": {
      "cagr": 0.051447,
      "vol": 0.073383,
-     "sharpe": 0.452823,
+     "sharpe": 0.452824,
      "max_drawdown": -0.294945,
      "worst_12m": -0.294451
     },
@@ -258,10 +258,10 @@
      "vol": 0.106507,
      "sharpe": 0.260494,
      "max_drawdown": -0.417769,
-     "worst_12m": -0.417361
+     "worst_12m": -0.417362
     },
     "11": {
-     "cagr": 0.038375,
+     "cagr": 0.038374,
      "vol": 0.116364,
      "sharpe": 0.214258,
      "max_drawdown": -0.448516,
@@ -270,7 +270,7 @@
     "12": {
      "cagr": 0.032808,
      "vol": 0.125352,
-     "sharpe": 0.165184,
+     "sharpe": 0.165183,
      "max_drawdown": -0.476839,
      "worst_12m": -0.476473
     },
@@ -297,27 +297,27 @@
     "anchor": "parity"
    },
    "label": "Risk parity, trend sma10, vol half-life 3m",
-   "score": 0.3200408609828507,
+   "score": 0.32004036489987797,
    "by_target": {
     "3": {
      "cagr": 0.052047,
      "vol": 0.032382,
-     "sharpe": 0.975362,
+     "sharpe": 0.975367,
      "max_drawdown": -0.095173,
      "worst_12m": -0.088424
     },
     "4": {
      "cagr": 0.057572,
      "vol": 0.041995,
-     "sharpe": 0.885939,
+     "sharpe": 0.885943,
      "max_drawdown": -0.130963,
-     "worst_12m": -0.122375
+     "worst_12m": -0.122374
     },
     "5": {
      "cagr": 0.05611,
-     "vol": 0.053031,
-     "sharpe": 0.685454,
-     "max_drawdown": -0.180156,
+     "vol": 0.05303,
+     "sharpe": 0.685457,
+     "max_drawdown": -0.180157,
      "worst_12m": -0.178829
     },
     "6": {
@@ -329,9 +329,9 @@
     },
     "7": {
      "cagr": 0.048919,
-     "vol": 0.077273,
+     "vol": 0.077272,
      "sharpe": 0.402672,
-     "max_drawdown": -0.289179,
+     "max_drawdown": -0.28918,
      "worst_12m": -0.288682
     },
     "8": {
@@ -339,49 +339,49 @@
      "vol": 0.088983,
      "sharpe": 0.320498,
      "max_drawdown": -0.333614,
-     "worst_12m": -0.333147
+     "worst_12m": -0.333148
     },
     "9": {
      "cagr": 0.040142,
      "vol": 0.100135,
-     "sharpe": 0.247599,
+     "sharpe": 0.247598,
      "max_drawdown": -0.374236,
-     "worst_12m": -0.373797
+     "worst_12m": -0.373798
     },
     "10": {
      "cagr": 0.034492,
      "vol": 0.110585,
-     "sharpe": 0.185293,
+     "sharpe": 0.185292,
      "max_drawdown": -0.409981,
-     "worst_12m": -0.409567
+     "worst_12m": -0.409568
     },
     "11": {
      "cagr": 0.027638,
      "vol": 0.119928,
-     "sharpe": 0.124897,
+     "sharpe": 0.124896,
      "max_drawdown": -0.440668,
      "worst_12m": -0.440276
     },
     "12": {
      "cagr": 0.020832,
      "vol": 0.128687,
-     "sharpe": 0.07383,
-     "max_drawdown": -0.469654,
+     "sharpe": 0.073828,
+     "max_drawdown": -0.469655,
      "worst_12m": -0.469283
     },
     "13": {
      "cagr": 0.015722,
      "vol": 0.136717,
-     "sharpe": 0.041311,
+     "sharpe": 0.041309,
      "max_drawdown": -0.496308,
      "worst_12m": -0.495955
     },
     "14": {
      "cagr": 0.011026,
      "vol": 0.144586,
-     "sharpe": 0.015504,
-     "max_drawdown": -0.521777,
-     "worst_12m": -0.521442
+     "sharpe": 0.015502,
+     "max_drawdown": -0.521778,
+     "worst_12m": -0.521443
     }
    }
   },
@@ -392,33 +392,33 @@
     "anchor": "yale"
    },
    "label": "Yale weights, trend 12-1, vol half-life 6m",
-   "score": 0.5558664525811753,
+   "score": 0.5558644771295891,
    "by_target": {
     "3": {
      "cagr": 0.039039,
      "vol": 0.029063,
-     "sharpe": 0.653499,
-     "max_drawdown": -0.074004,
-     "worst_12m": -0.074004
+     "sharpe": 0.653497,
+     "max_drawdown": -0.074005,
+     "worst_12m": -0.074005
     },
     "4": {
      "cagr": 0.045284,
      "vol": 0.038516,
-     "sharpe": 0.657506,
+     "sharpe": 0.657504,
      "max_drawdown": -0.104219,
      "worst_12m": -0.104219
     },
     "5": {
      "cagr": 0.050029,
-     "vol": 0.047949,
-     "sharpe": 0.631443,
-     "max_drawdown": -0.141431,
-     "worst_12m": -0.141431
+     "vol": 0.04795,
+     "sharpe": 0.631437,
+     "max_drawdown": -0.141434,
+     "worst_12m": -0.141434
     },
     "6": {
      "cagr": 0.052872,
      "vol": 0.059055,
-     "sharpe": 0.5688,
+     "sharpe": 0.568799,
      "max_drawdown": -0.197341,
      "worst_12m": -0.197341
     },
@@ -426,55 +426,55 @@
      "cagr": 0.058816,
      "vol": 0.06935,
      "sharpe": 0.575527,
-     "max_drawdown": -0.234476,
-     "worst_12m": -0.234476
+     "max_drawdown": -0.234475,
+     "worst_12m": -0.234475
     },
     "8": {
      "cagr": 0.063606,
      "vol": 0.077425,
-     "sharpe": 0.581687,
-     "max_drawdown": -0.257681,
-     "worst_12m": -0.257681
+     "sharpe": 0.581686,
+     "max_drawdown": -0.25768,
+     "worst_12m": -0.25768
     },
     "9": {
      "cagr": 0.067204,
      "vol": 0.08419,
-     "sharpe": 0.581738,
+     "sharpe": 0.581737,
      "max_drawdown": -0.279818,
      "worst_12m": -0.279818
     },
     "10": {
      "cagr": 0.069298,
      "vol": 0.090717,
-     "sharpe": 0.567878,
+     "sharpe": 0.567877,
      "max_drawdown": -0.296243,
      "worst_12m": -0.296243
     },
     "11": {
      "cagr": 0.064573,
      "vol": 0.096281,
-     "sharpe": 0.494146,
+     "sharpe": 0.494144,
      "max_drawdown": -0.303239,
      "worst_12m": -0.303239
     },
     "12": {
      "cagr": 0.061773,
      "vol": 0.10209,
-     "sharpe": 0.445711,
+     "sharpe": 0.445709,
      "max_drawdown": -0.309923,
      "worst_12m": -0.309923
     },
     "13": {
      "cagr": 0.059892,
-     "vol": 0.106623,
-     "sharpe": 0.414492,
+     "vol": 0.106624,
+     "sharpe": 0.41449,
      "max_drawdown": -0.315409,
      "worst_12m": -0.315409
     },
     "14": {
      "cagr": 0.057874,
      "vol": 0.110719,
-     "sharpe": 0.38591,
+     "sharpe": 0.385908,
      "max_drawdown": -0.320494,
      "worst_12m": -0.320494
     }
@@ -487,89 +487,89 @@
     "anchor": "yale"
    },
    "label": "Yale weights, trend 12-1, vol half-life 3m",
-   "score": 0.5559675883728554,
+   "score": 0.5559655823610818,
    "by_target": {
     "3": {
      "cagr": 0.040728,
      "vol": 0.030332,
-     "sharpe": 0.681137,
-     "max_drawdown": -0.069457,
-     "worst_12m": -0.069457
+     "sharpe": 0.681135,
+     "max_drawdown": -0.069458,
+     "worst_12m": -0.069458
     },
     "4": {
      "cagr": 0.047532,
      "vol": 0.040208,
-     "sharpe": 0.685114,
-     "max_drawdown": -0.098324,
-     "worst_12m": -0.098324
+     "sharpe": 0.685112,
+     "max_drawdown": -0.098325,
+     "worst_12m": -0.098325
     },
     "5": {
      "cagr": 0.051513,
      "vol": 0.051028,
-     "sharpe": 0.624138,
+     "sharpe": 0.624136,
      "max_drawdown": -0.146424,
      "worst_12m": -0.146424
     },
     "6": {
-     "cagr": 0.056866,
+     "cagr": 0.056865,
      "vol": 0.06067,
-     "sharpe": 0.61787,
-     "max_drawdown": -0.181171,
-     "worst_12m": -0.181171
+     "sharpe": 0.617867,
+     "max_drawdown": -0.181172,
+     "worst_12m": -0.181172
     },
     "7": {
      "cagr": 0.062468,
      "vol": 0.071583,
-     "sharpe": 0.608015,
+     "sharpe": 0.608013,
      "max_drawdown": -0.216427,
      "worst_12m": -0.216427
     },
     "8": {
      "cagr": 0.068301,
-     "vol": 0.080599,
-     "sharpe": 0.616774,
+     "vol": 0.0806,
+     "sharpe": 0.616773,
      "max_drawdown": -0.245483,
      "worst_12m": -0.245483
     },
     "9": {
      "cagr": 0.072717,
      "vol": 0.088201,
-     "sharpe": 0.617903,
-     "max_drawdown": -0.266797,
-     "worst_12m": -0.266797
+     "sharpe": 0.617902,
+     "max_drawdown": -0.266796,
+     "worst_12m": -0.266796
     },
     "10": {
-     "cagr": 0.065786,
+     "cagr": 0.065785,
      "vol": 0.095886,
-     "sharpe": 0.507764,
+     "sharpe": 0.507762,
      "max_drawdown": -0.287414,
      "worst_12m": -0.287414
     },
     "11": {
      "cagr": 0.062042,
      "vol": 0.102183,
-     "sharpe": 0.447966,
+     "sharpe": 0.447965,
      "max_drawdown": -0.29917,
      "worst_12m": -0.29917
     },
     "12": {
      "cagr": 0.059341,
      "vol": 0.107459,
-     "sharpe": 0.40731,
+     "sharpe": 0.407308,
      "max_drawdown": -0.306001,
      "worst_12m": -0.306001
     },
     "13": {
      "cagr": 0.057399,
      "vol": 0.111885,
-     "sharpe": 0.379061,
+     "sharpe": 0.379058,
      "max_drawdown": -0.31244,
      "worst_12m": -0.31244
     },
     "14": {
-     "cagr": 0.055512,
+     "cagr": 0.055511,
      "vol": 0.116009,
-     "sharpe": 0.354195,
+     "sharpe": 0.354193,
      "max_drawdown": -0.318788,
      "worst_12m": -0.318788
     }
@@ -582,89 +582,89 @@
     "anchor": "yale"
    },
    "label": "Yale weights, trend sma10, vol half-life 6m",
-   "score": 0.49122072472992206,
+   "score": 0.49122061328446,
    "by_target": {
     "3": {
      "cagr": 0.037776,
      "vol": 0.031023,
      "sharpe": 0.57491,
-     "max_drawdown": -0.081096,
-     "worst_12m": -0.081096
+     "max_drawdown": -0.081095,
+     "worst_12m": -0.081095
     },
     "4": {
      "cagr": 0.043568,
      "vol": 0.04103,
      "sharpe": 0.57967,
      "max_drawdown": -0.113867,
-     "worst_12m": -0.113828
+     "worst_12m": -0.113827
     },
     "5": {
      "cagr": 0.04849,
      "vol": 0.051041,
-     "sharpe": 0.567679,
+     "sharpe": 0.56768,
      "max_drawdown": -0.145913,
      "worst_12m": -0.145794
     },
     "6": {
      "cagr": 0.051493,
      "vol": 0.060789,
-     "sharpe": 0.533067,
+     "sharpe": 0.533068,
      "max_drawdown": -0.191601,
-     "worst_12m": -0.191409
+     "worst_12m": -0.191408
     },
     "7": {
      "cagr": 0.056804,
      "vol": 0.070635,
      "sharpe": 0.539828,
-     "max_drawdown": -0.233068,
+     "max_drawdown": -0.233067,
      "worst_12m": -0.232806
     },
     "8": {
      "cagr": 0.060219,
      "vol": 0.080634,
-     "sharpe": 0.522827,
+     "sharpe": 0.522826,
      "max_drawdown": -0.27228,
      "worst_12m": -0.271954
     },
     "9": {
      "cagr": 0.061355,
      "vol": 0.088699,
-     "sharpe": 0.495567,
-     "max_drawdown": -0.30433,
+     "sharpe": 0.495566,
+     "max_drawdown": -0.304329,
      "worst_12m": -0.30394
     },
     "10": {
      "cagr": 0.06268,
      "vol": 0.096657,
      "sharpe": 0.475895,
-     "max_drawdown": -0.330964,
+     "max_drawdown": -0.330963,
      "worst_12m": -0.330511
     },
     "11": {
      "cagr": 0.059377,
      "vol": 0.104037,
-     "sharpe": 0.419778,
-     "max_drawdown": -0.353296,
-     "worst_12m": -0.352843
+     "sharpe": 0.419777,
+     "max_drawdown": -0.353295,
+     "worst_12m": -0.352842
     },
     "12": {
-     "cagr": 0.056407,
+     "cagr": 0.056406,
      "vol": 0.111145,
-     "sharpe": 0.375126,
-     "max_drawdown": -0.374478,
+     "sharpe": 0.375125,
+     "max_drawdown": -0.374477,
      "worst_12m": -0.374039
     },
     "13": {
      "cagr": 0.053554,
      "vol": 0.11783,
-     "sharpe": 0.338074,
+     "sharpe": 0.338073,
      "max_drawdown": -0.395011,
      "worst_12m": -0.394587
     },
     "14": {
      "cagr": 0.051062,
      "vol": 0.12387,
-     "sharpe": 0.309119,
+     "sharpe": 0.309118,
      "max_drawdown": -0.409368,
      "worst_12m": -0.408954
     }
@@ -677,62 +677,62 @@
     "anchor": "yale"
    },
    "label": "Yale weights, trend sma10, vol half-life 3m",
-   "score": 0.48788172829353793,
+   "score": 0.48788237678871554,
    "by_target": {
     "3": {
      "cagr": 0.039281,
      "vol": 0.032547,
      "sharpe": 0.594155,
-     "max_drawdown": -0.082478,
-     "worst_12m": -0.082478
+     "max_drawdown": -0.082477,
+     "worst_12m": -0.082477
     },
     "4": {
      "cagr": 0.045562,
      "vol": 0.043067,
      "sharpe": 0.598764,
      "max_drawdown": -0.115727,
-     "worst_12m": -0.11567
+     "worst_12m": -0.115669
     },
     "5": {
      "cagr": 0.05087,
      "vol": 0.053683,
-     "sharpe": 0.584797,
-     "max_drawdown": -0.148236,
+     "sharpe": 0.584796,
+     "max_drawdown": -0.148235,
      "worst_12m": -0.148094
     },
     "6": {
      "cagr": 0.055479,
      "vol": 0.064368,
-     "sharpe": 0.566035,
-     "max_drawdown": -0.188237,
+     "sharpe": 0.566036,
+     "max_drawdown": -0.188238,
      "worst_12m": -0.188017
     },
     "7": {
      "cagr": 0.059101,
      "vol": 0.074542,
-     "sharpe": 0.544752,
+     "sharpe": 0.544753,
      "max_drawdown": -0.22982,
-     "worst_12m": -0.229527
+     "worst_12m": -0.229526
     },
     "8": {
      "cagr": 0.064084,
      "vol": 0.08456,
-     "sharpe": 0.545783,
+     "sharpe": 0.545784,
      "max_drawdown": -0.271051,
      "worst_12m": -0.270689
     },
     "9": {
      "cagr": 0.063569,
      "vol": 0.093084,
-     "sharpe": 0.499224,
+     "sharpe": 0.499225,
      "max_drawdown": -0.303141,
      "worst_12m": -0.302711
     },
     "10": {
-     "cagr": 0.060425,
+     "cagr": 0.060426,
      "vol": 0.102292,
-     "sharpe": 0.434587,
-     "max_drawdown": -0.333406,
+     "sharpe": 0.434588,
+     "max_drawdown": -0.333405,
      "worst_12m": -0.332939
     },
     "11": {
@@ -740,7 +740,7 @@
      "vol": 0.109828,
      "sharpe": 0.38248,
      "max_drawdown": -0.35703,
-     "worst_12m": -0.35658
+     "worst_12m": -0.356579
     },
     "12": {
      "cagr": 0.054371,
@@ -751,14 +751,14 @@
     },
     "13": {
      "cagr": 0.05206,
-     "vol": 0.124375,
-     "sharpe": 0.315767,
+     "vol": 0.124374,
+     "sharpe": 0.315766,
      "max_drawdown": -0.399842,
      "worst_12m": -0.399422
     },
     "14": {
      "cagr": 0.048681,
-     "vol": 0.131839,
+     "vol": 0.131838,
      "sharpe": 0.281618,
      "max_drawdown": -0.420234,
      "worst_12m": -0.419828
@@ -778,11 +778,11 @@
   "median_logit": -0.6931471805599454
  },
  "dsr_8pct": {
-  "dsr": 0.9390451838470611,
-  "sr_monthly": 0.17824938411739719,
-  "sr0_monthly": 0.04282228518421071,
+  "dsr": 0.9390448819733495,
+  "sr_monthly": 0.17824891771156473,
+  "sr0_monthly": 0.042822120239173006,
   "trials": 8,
-  "skew": -0.6655096759328732,
-  "kurtosis": 3.961980984203924
+  "skew": -0.6655041294341094,
+  "kurtosis": 3.961985231150378
  }
 }
