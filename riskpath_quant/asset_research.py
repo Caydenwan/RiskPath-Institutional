@@ -86,7 +86,7 @@ def sharpe_gain_pvalue(m: pd.Series, b: pd.Series, cash: pd.Series, n: int = 500
 
 
 def max_drawdown(r: np.ndarray) -> float:
-    w = np.cumprod(1 + np.asarray(r))
+    w = np.r_[1., np.cumprod(1 + np.asarray(r))]   # include the initial $1, so a loss in month one counts
     return float((w / np.maximum.accumulate(w) - 1).min())
 
 

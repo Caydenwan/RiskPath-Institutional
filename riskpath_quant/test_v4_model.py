@@ -72,3 +72,10 @@ def test_no_lookahead_in_walk_forward():
     full = run(H, 60, p, budget_history=BH)
     part = run(H.loc[:cut], 60, p, budget_history=BH.loc[:cut])
     pd.testing.assert_series_equal(full['ret'].loc[:cut], part['ret'], check_names=False)
+
+
+def test_months_without_a_budget_are_not_reported_as_cash():
+    """With only the v4 history (from 1975), the 36-month budget is not ready in 1977: skip, don't hold cash."""
+    out = run(H, 60, Params())
+    assert out.index[0] >= pd.Timestamp('1978-01-31')
+    assert (out.loc[:'1980', 'CASH'] < 0.999).all()
