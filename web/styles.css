@@ -157,7 +157,10 @@ details.method p, details.method li { font-size: 13.5px; line-height: 1.6; color
   .top { padding: 0 12px; height: 56px; }
   .brand { font-size: 18px; }
   .src { display: none; }
-  .tabs a { padding: 7px 8px; font-size: 12.5px; }
+  .tabs a { padding: 7px 6px; font-size: 12px; }
+  .tabs { gap: 2px; padding: 3px; max-width: calc(100vw - 92px); overflow-x: auto; scrollbar-width: none; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .model-pick .segs { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
   main { padding: 22px 14px 50px; }
   .sentence input { width: 6.3em; }
   .desc { display: none; }
@@ -250,3 +253,7 @@ table.heat th.cur { color: var(--ink); font-weight: 700; }
 }
 @media (max-width: 520px) { .kpis.six { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .table.stats { max-width: 760px; }
+
+.model-pick { padding-top: 16px; padding-bottom: 14px; }
+.model-pick label { display: inline-block; margin-right: 10px; font-weight: 600; color: var(--muted); font-size: 13px; }
+.model-pick .sub { margin: 4px 0 0; }
