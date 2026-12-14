@@ -284,7 +284,9 @@ def run(h: pd.DataFrame, level: float, p: Params, start: str | None = '1977-01-3
     for t in range(first, len(h)):
         s = max(t - 1 - p.lag, 0)
         budget = tv.iloc[s] * prep.cut[s]
-        if np.isnan(budget) or np.isnan(prep.cov[s]).any():
+        if np.isnan(tv.iloc[s]):
+            continue   # no risk budget yet (needs 36 months of the budget history): not reported as performance
+        if np.isnan(prep.cov[s]).any():
             w = np.zeros(len(ASSETS))
         else:
             w = final_weights(prep.cov[s], prep.anchor[s], budget)
