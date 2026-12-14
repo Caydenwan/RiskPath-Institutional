@@ -23,13 +23,19 @@ def synthetic(n=200, seed=0) -> pd.DataFrame:
     return h
 
 
-def test_weights_are_long_only_and_fully_invested():
+@pytest.mark.parametrize('tilt', [0.0, 0.2])
+def test_weights_are_long_only_and_fully_invested(tilt):
     h = synthetic()
-    out = am.run(h, 60, am.Params(trend='tsmom12', vol='blend'))
+    out = am.run(h, 60, am.Params(trend='tsmom12', vol='blend', tilt=tilt))
     w = out[['EQ', 'T10', 'CASH']]
     assert (w >= -1e-12).all().all()
     assert np.allclose(w.sum(axis=1), 1)
     assert (out[['EQ', 'T10']].sum(axis=1) <= 1 + 1e-12).all()
+
+
+def test_default_params_are_the_chosen_model():
+    from asset_research import CHOSEN
+    assert am.Params() == am.Params(**CHOSEN)
 
 
 def test_no_look_ahead():

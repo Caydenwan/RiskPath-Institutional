@@ -10,15 +10,19 @@ The model, at the start of each month, using only information available at the p
 
 1. Risk budget. The level's target volatility is the benchmark's own long-run volatility,
    measured on its returns up to the prior month (expanding window). Same risk, by construction.
-2. Risk forecast. Volatilities and the stock-bond correlation come from realized daily returns
-   over the last one or three months. Daily data make the forecast fast enough to matter.
+2. Risk forecast. Volatilities are the average of the last one and three months of realized daily
+   volatility; the stock-bond correlation is the last three months' realized correlation, shrunk 50%
+   toward its long-run mean. Daily data make the forecast fast enough to matter.
 3. Trend. An asset is held only while its trailing 12-month return beats cash (time-series
    momentum; Moskowitz, Ooi and Pedersen 2012). If stocks fail and Treasuries pass, Treasuries may
    fill the portfolio up to the risk budget; if Treasuries fail, stocks stay at most at their benchmark
    weight and the rest goes to T-bills (see spend_budget).
-4. Spending the budget. Start from the benchmark's stock share. If forecast risk is below the
-   budget, move up to TILT (20 points) from bonds to stocks; if above, move up to TILT the other
-   way, then hold T-bills for the rest. Never borrow, never short.
+4. Spending the budget. Hold the benchmark's stock share. If the forecast risk of that mix is above
+   the budget, scale it down and hold T-bills for the rest. Never borrow, never short.
+
+Params' defaults are the chosen model (CHOSEN in asset_research.py). The other settings, among them
+a tilt of up to 20 points from bonds to stocks while forecast risk is below the budget, were tried in
+the design stage and not chosen.
 
 Every rule is fixed in advance and the few settings were chosen on 1965-1999 only
 (see asset_research.py); 2000 onward is a holdout.
@@ -39,10 +43,11 @@ VOL_FLOOR = 0.01
 
 @dataclass(frozen=True)
 class Params:
+    """Model settings. The defaults are the model chosen on 1965-1999 (asset_research.CHOSEN)."""
     trend: str = 'tsmom12'      # 'none', 'tsmom12' (12m return vs cash), 'sma10' (price vs 10m average)
     bond_trend: bool = True     # apply the trend rule to Treasuries too
-    vol: str = '1m'             # 'none' (no risk scaling), '1m', '3m' or 'blend' realized-vol window
-    tilt: float = 0.2           # how far the stock share may move from the benchmark's
+    vol: str = 'blend'          # 'none' (no risk scaling), '1m', '3m' or 'blend' realized-vol window
+    tilt: float = 0.0           # how far the stock share may move from the benchmark's (design grid: 0 or 0.2)
     corr_shrink: float = 0.5    # shrink the 3-month correlation toward its long-run mean
     band: float = 0.0           # skip a trade unless some weight moves by more than this
     lag: int = 0                # robustness only: act on signals this many months late
