@@ -84,10 +84,10 @@ Numbers as of October 2026.
 |---|---|---:|---:|---:|---:|---:|---:|
 | 2000-2026 holdout | 60 vs 40/60 | 7.0% vs 7.1% | 6.5% vs 5.9% | 0.67 vs 0.57 | -9.4% vs -20.0% | 0.32 | 0.12 |
 | 2000-2026 holdout | 80 vs 60/40 | 8.9% vs 9.4% | 7.6% vs 6.8% | 0.65 vs 0.55 | -14.8% vs -28.9% | 0.31 | 0.10 |
-| 2000-2026 holdout | 100 vs 80/20 | 10.9% vs 12.3% | 8.6% vs 7.6% | 0.64 vs 0.51 | -22.2% vs -40.5% | 0.27 | 0.10 |
+| 2000-2026 holdout | 100 vs 80/20 | 10.9% vs 12.3% | 8.6% vs 7.6% | 0.64 vs 0.51 | -22.2% vs -40.5% | 0.27 | 0.09 |
 | 1965-2026 | 80 vs 60/40 | 9.5% vs 10.1% | 9.7% vs 9.0% | 0.56 vs 0.47 | -19.3% vs -30.4% | | |
 
-At the same risk the model earned more and fell about half as far. The smaller fall is the stronger result (p 0.10 to 0.12); the Sharpe gain is not significant (p 0.27 to 0.32).
+At the same risk the model earned more and fell about half as far. The smaller fall is the stronger result (p 0.09 to 0.12); the Sharpe gain is not significant (p 0.27 to 0.32).
 
 **Every variant in the holdout.** 66 of the 68 design-grid variants beat their benchmark's Sharpe ratio on 2000 onward (average over levels 20 to 80).
 

@@ -361,7 +361,7 @@
     "worst_12m": -0.09361015912051862
    },
    "p_sharpe": 0.3158,
-   "p_drawdown": 0.119
+   "p_drawdown": 0.118
   },
   {
    "bench_level": 60,
@@ -381,7 +381,7 @@
     "worst_12m": -0.12690962777847603
    },
    "p_sharpe": 0.308,
-   "p_drawdown": 0.0975
+   "p_drawdown": 0.097
   },
   {
    "bench_level": 80,
@@ -401,7 +401,7 @@
     "worst_12m": -0.15883561154071002
    },
    "p_sharpe": 0.2694,
-   "p_drawdown": 0.0955
+   "p_drawdown": 0.0945
   }
  ]
 }

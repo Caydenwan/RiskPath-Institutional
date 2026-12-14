@@ -197,6 +197,6 @@ def stats(r: pd.Series, cash: pd.Series) -> dict:
         'cagr': float(nav.iloc[-1] ** (1 / years) - 1),
         'vol': float(r.std() * 12 ** .5),
         'sharpe': float(ex.mean() / r.std() * 12 ** .5),
-        'max_drawdown': float((nav / nav.cummax() - 1).min()),
+        'max_drawdown': float((nav / nav.cummax().clip(lower=1.0) - 1).min()),   # starts from the initial $1
         'worst_12m': float((1 + r).rolling(12).apply(np.prod, raw=True).min() - 1),
     }
