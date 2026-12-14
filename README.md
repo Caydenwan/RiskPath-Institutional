@@ -1,8 +1,30 @@
 # RiskPath
 
-**A risk budget per level, and four ways to spend it: a three-fund trend model (default), a six-fund diversified trend model, risk parity and a plain stock/Treasury mix. Built on decades of real index data, with pre-registered tests and every result published.**
+**A savings-goal planner and a portfolio research lab. It compares real BlackRock and Vanguard allocation funds, the public Yale endowment and All Weather recipes, and our own trend and risk-budget rules, at the same risk, on decades of real data. Every rule was written down before it was tested, and every result is published, including the ones that did not work.**
 
 [Overview](https://riskpath-workbench.vercel.app/) · [Plan](https://riskpath-workbench.vercel.app/?view=plan) · [Model](https://riskpath-workbench.vercel.app/?view=model) · [Compare](https://riskpath-workbench.vercel.app/?view=compare) · **[Factsheet (PDF)](reports/RiskPath_Factsheet.pdf)** · **[Research paper (PDF)](reports/RiskPath_Research_Paper.pdf)** · [Numerical tests](https://github.com/Caydenwan/RiskPath-Institutional/actions/workflows/riskpath-regression.yml)
+
+## Results at a glance
+
+Data to October 2026. Each test was frozen before its holdout was run.
+
+| Question | Holdout | Answer |
+|---|---|---|
+| Does the Core trend rule (v3, the planner's default) beat a 60/40 at the same risk? | 2000-2026 | Return 7.6% vs 6.8% a year at 8.9% vs 9.4% volatility; biggest fall -14.8% vs -28.9% (bootstrap p 0.10). The Sharpe gain (0.65 vs 0.55) is not significant (p 0.31). |
+| Does a trend rule on 13 asset classes (Endowment Trend) beat BlackRock, Vanguard, Yale-style and All Weather-style at the same risk? | 2013-2026 | Smaller biggest fall than all 11 portfolios, by 2.9 to 8.2 points. Return ahead of the most cautious funds, Yale-style and All Weather-style; behind the 40/60 to 80/20 funds by 0.4 to 1.4 points a year. No Sharpe gain is significant. |
+| Does adding international stocks, long Treasuries and gold (v4) improve on Core? | 2000-2026 | It beat the US and global 60/40 at the same risk, but not Core, and its design-period overfitting test failed (PBO 0.52). Offered as a choice, not the default. |
+
+The honest summary: the rules reliably cut drawdowns. In these samples, none of them shows a return or Sharpe edge large enough to rule out luck.
+
+## Models
+
+| Model | Holds | Where |
+|---|---|---|
+| **Core trend (v3)** | US stocks, 10-year Treasuries, T-bills (VTI, IEF, BIL) | Plan, Model; default |
+| **Diversified trend (v4)** | adds developed ex-US stocks, 20-year Treasuries, gold (VEA, TLT, GLD) | Plan, Model |
+| **Endowment Trend** | 13 asset classes, from US small caps and emerging markets to TIPS, REITs and commodities | Compare |
+| Risk parity, Classic mix | references, same assets as v4 and Core | Plan, Model, Compare |
+| v1, v2 | retired; see [docs/legacy.md](docs/legacy.md) | Compare (version history) |
 
 ## Reports
 
@@ -19,10 +41,70 @@ A saver enters what they have, what they can save each month, a goal and a horiz
 |---|---|
 | **Plan** | Odds at every risk level, suggested level, ways to close a gap, what-if by monthly saving and horizon, stress tests, buy orders. Computed instantly in the browser. |
 | **Model** | This month's mix and the signal behind each position, how the model moved since 1965, walk-forward record against the same-level benchmark, crises, economic regimes, forecast range, and the full research record. |
-| **Compare** | All four models on the same dates and the same risk budget: growth, drawdowns, crises, equal-risk comparison, and how RiskPath evolved from v1 to v4. |
+| **Compare** | Real BlackRock and Vanguard allocation funds and the public Yale and All Weather recipes against our rule, on one return-vs-risk chart, head to head at the same risk, holdings, crises. Our earlier models and the v1 to v4 history sit behind a switch. |
 | **Holdings** | Enter your positions and see drift from the saved target. Stays in your browser. |
 
-## Four models, one risk budget
+## Institutions vs our rule (the Compare page)
+
+Do real institutional allocations do better than a rule that uses the same building blocks? The
+[Compare page](https://riskpath-workbench.vercel.app/?view=compare) puts them on one return-vs-risk chart.
+Protocol written and committed before any strategy was run: [docs/institutional_protocol.md](docs/institutional_protocol.md).
+
+**The institutions (fixed, not tuned)**
+
+* BlackRock iShares Core Allocation ETFs AOK, AOM, AOR, AOA (30/70 to 80/20). Real fund returns from Nov 2008.
+  Before that, the same sleeves with weights estimated from each fund's own returns (returns-based style
+  analysis, Sharpe 1992; R² 0.90 to 0.99).
+* Vanguard LifeStrategy VASIX, VSCGX, VSMGX, VASGX (20/80 to 80/20). Real fund returns, whole window.
+* Yale-style endowment, the public recipe in Swensen's *Unconventional Success* (2005): 30% US stocks, 15% developed,
+  5% emerging, 20% REITs, 15% TIPS, 15% intermediate Treasuries. Rebuilt from index funds, not Yale's real portfolio.
+* All Weather-style, the public approximation (Robbins 2014): 30% stocks, 40% long Treasuries, 15% intermediate
+  Treasuries, 7.5% gold, 7.5% commodities. Not Bridgewater's fund.
+* US 60/40 (Vanguard Total Stock Market / Total Bond Market).
+
+**Building blocks**: 13 index mutual funds (Vanguard, PIMCO) for US large, mid and small caps, developed and emerging
+stocks, US and non-US bonds, TIPS, REITs, long and intermediate Treasuries, commodities, plus gold and T-bills. Each
+fund was checked against its ETF twin (correlation 0.91 to 0.999). Monthly, Jul 2000 onward
+([inst_fetch.py](riskpath_quant/inst_fetch.py), run in GitHub Actions).
+
+**Our rule (Endowment Trend)**: each month, hold only the blocks whose 12-1 momentum beats T-bills, split them in
+Yale-style proportions, and scale the mix to a volatility target (3% to 14%) with an EWMA risk forecast; the rest in
+T-bills. No leverage, no shorting, 10 bp per dollar traded. Picked from 8 written-down variants on 2000-2012 data only
+([inst_research.py](riskpath_quant/inst_research.py)), then frozen.
+
+**Holdout, Jan 2013 to Oct 2026, at the same or lower volatility** (our rule at the highest target whose realized
+volatility is not above the portfolio's):
+
+| Portfolio | Return | Vol | Sharpe | Biggest fall | Our target | Our return | Our vol | Our Sharpe | Our biggest fall | p (Sharpe) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| BlackRock AOK (30/70) | 4.6% | 6.3% | 0.47 | -17.5% | 5% | 4.6% | 5.2% | 0.57 | -9.4% | 0.36 |
+| BlackRock AOM (40/60) | 5.7% | 7.1% | 0.57 | -18.7% | 6% | 5.3% | 6.3% | 0.58 | -11.2% | 0.50 |
+| BlackRock AOR (60/40) | 7.7% | 9.3% | 0.66 | -20.8% | 9% | 7.2% | 9.1% | 0.62 | -17.0% | 0.66 |
+| BlackRock AOA (80/20) | 9.6% | 11.5% | 0.71 | -23.0% | 12% | 8.4% | 11.2% | 0.63 | -20.1% | 0.82 |
+| Vanguard VASIX (20/80) | 3.8% | 5.2% | 0.41 | -16.7% | 5% | 4.6% | 5.2% | 0.57 | -9.4% | 0.32 |
+| Vanguard VSCGX (40/60) | 5.9% | 7.0% | 0.60 | -18.8% | 6% | 5.3% | 6.3% | 0.58 | -11.2% | 0.58 |
+| Vanguard VSMGX (60/40) | 7.8% | 9.2% | 0.68 | -21.1% | 9% | 7.2% | 9.1% | 0.62 | -17.0% | 0.69 |
+| Vanguard VASGX (80/20) | 9.8% | 11.5% | 0.72 | -23.4% | 12% | 8.4% | 11.2% | 0.63 | -20.1% | 0.83 |
+| Yale-style endowment | 7.7% | 10.4% | 0.60 | -22.5% | 10% | 7.9% | 9.9% | 0.65 | -18.4% | 0.39 |
+| All Weather-style | 5.5% | 8.2% | 0.49 | -21.2% | 7% | 6.0% | 7.3% | 0.60 | -13.0% | 0.34 |
+| US 60/40 | 9.2% | 9.5% | 0.79 | -20.8% | 9% | 7.2% | 9.1% | 0.62 | -17.0% | 0.87 |
+
+What this says, plainly:
+
+* Our rule had a smaller worst fall than every portfolio, by 2.9 to 8.2 percentage points.
+* Return was mixed: ahead of the most cautious funds (Vanguard 20/80; level with BlackRock 30/70), Yale-style and
+  All Weather-style; behind the 40/60, 60/40 and 80/20 funds (by 0.4 to 1.4 points a year) and the US 60/40
+  (by 2.1 points) in a long US stock bull market.
+* No Sharpe gain has p below 0.10, so by the protocol none counts as a win.
+* Choosing among the 8 variants was not robust: PBO 0.85, deflated Sharpe 0.94. In the holdout the chosen
+  variant was not the best of the 8 (all 8 are shown on the page).
+* Known weakness, left in on purpose: when no stock passes the trend test and bonds alone cannot reach the target,
+  the rule puts everything in the most volatile block left. In Oct 2008 that was 100% TIPS (-8.8% that month).
+
+The earlier RiskPath models (v3 Core, v4 Diversified, risk parity, classic mix) and the version history stay on the
+Compare page under "Our earlier models".
+
+## Core, Diversified and the references: one risk budget
 
 Every model gives risk level L the same risk budget: the long-run volatility of L% US stocks and (100 - L)% 10-year Treasuries. They differ in what they hold and which rules they follow. Pick one on the Plan or Model page, or see them side by side on the [Compare page](https://riskpath-workbench.vercel.app/?view=compare).
 
@@ -196,6 +278,11 @@ GitHub Actions rebuilds the data, the holdout, the website and this README's res
 
 ## Limitations
 
-Two risky assets only: no international stocks before 1990, no commodities or gold with free long history. US stocks and Treasuries had an unusually good century, for model and benchmark alike. Monthly decisions miss intramonth falls (1987 is the model's worst crisis). The rule assumes trading at the month-end close on month-end data; in practice one trades a day later. Simulated futures resample the model's own record, so they assume the future looks like 1965-2026. Risk levels are illustrative, not a suitability assessment. Nothing here is investment advice.
+* Core holds two risky assets, and US stocks and Treasuries had an unusually good century, for model and benchmark alike.
+* The institutional lab starts in July 2000, when TIPS fund data begins. That gives a 12-year design period and a 14-year holdout, too short to separate a real Sharpe edge from luck.
+* Before November 2008, BlackRock's track is a reconstruction. Yale-style and All Weather-style are public recipes, not those institutions' real portfolios. Index-fund returns include each fund's fees.
+* Monthly decisions miss falls within a month (1987 is Core's worst crisis). The rules assume trading at the month-end close on month-end data; in practice one trades a day later.
+* Simulated futures resample the model's own record, so they assume the future looks like the past.
+* Risk levels are illustrative, not a suitability assessment. Nothing here is investment advice.
 
 **Author:** Yunhao (Cayden) Wan
