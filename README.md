@@ -1,8 +1,30 @@
 # RiskPath
 
-**A risk budget per level, and four ways to spend it: a three-fund trend model (default), a six-fund diversified trend model, risk parity and a plain stock/Treasury mix. Built on decades of real index data, with pre-registered tests and every result published.**
+**A savings-goal planner and a portfolio research lab. It compares real BlackRock and Vanguard allocation funds, the public Yale endowment and All Weather recipes, and our own trend and risk-budget rules, at the same risk, on decades of real data. Every rule was written down before it was tested, and every result is published, including the ones that did not work.**
 
 [Overview](https://riskpath-workbench.vercel.app/) · [Plan](https://riskpath-workbench.vercel.app/?view=plan) · [Model](https://riskpath-workbench.vercel.app/?view=model) · [Compare](https://riskpath-workbench.vercel.app/?view=compare) · **[Factsheet (PDF)](reports/RiskPath_Factsheet.pdf)** · **[Research paper (PDF)](reports/RiskPath_Research_Paper.pdf)** · [Numerical tests](https://github.com/Caydenwan/RiskPath-Institutional/actions/workflows/riskpath-regression.yml)
+
+## Results at a glance
+
+Data to October 2026. Each test was frozen before its holdout was run.
+
+| Question | Holdout | Answer |
+|---|---|---|
+| Does the Core trend rule (v3, the planner's default) beat a 60/40 at the same risk? | 2000-2026 | Return 7.6% vs 6.8% a year at 8.9% vs 9.4% volatility; biggest fall -14.8% vs -28.9% (bootstrap p 0.10). The Sharpe gain (0.65 vs 0.55) is not significant (p 0.31). |
+| Does a trend rule on 13 asset classes (Endowment Trend) beat BlackRock, Vanguard, Yale-style and All Weather-style at the same risk? | 2013-2026 | Smaller biggest fall than all 11 portfolios, by 2.9 to 8.2 points. Return ahead of the most cautious funds, Yale-style and All Weather-style; behind the 40/60 to 80/20 funds by 0.4 to 1.4 points a year. No Sharpe gain is significant. |
+| Does adding international stocks, long Treasuries and gold (v4) improve on Core? | 2000-2026 | It beat the US and global 60/40 at the same risk, but not Core, and its design-period overfitting test failed (PBO 0.52). Offered as a choice, not the default. |
+
+The honest summary: the rules reliably cut drawdowns. In these samples, none of them shows a return or Sharpe edge large enough to rule out luck.
+
+## Models
+
+| Model | Holds | Where |
+|---|---|---|
+| **Core trend (v3)** | US stocks, 10-year Treasuries, T-bills (VTI, IEF, BIL) | Plan, Model; default |
+| **Diversified trend (v4)** | adds developed ex-US stocks, 20-year Treasuries, gold (VEA, TLT, GLD) | Plan, Model |
+| **Endowment Trend** | 13 asset classes, from US small caps and emerging markets to TIPS, REITs and commodities | Compare |
+| Risk parity, Classic mix | references, same assets as v4 and Core | Plan, Model, Compare |
+| v1, v2 | retired; see [docs/legacy.md](docs/legacy.md) | Compare (version history) |
 
 ## Reports
 
@@ -82,7 +104,7 @@ What this says, plainly:
 The earlier RiskPath models (v3 Core, v4 Diversified, risk parity, classic mix) and the version history stay on the
 Compare page under "Our earlier models".
 
-## Four models, one risk budget
+## Core, Diversified and the references: one risk budget
 
 Every model gives risk level L the same risk budget: the long-run volatility of L% US stocks and (100 - L)% 10-year Treasuries. They differ in what they hold and which rules they follow. Pick one on the Plan or Model page, or see them side by side on the [Compare page](https://riskpath-workbench.vercel.app/?view=compare).
 
@@ -256,6 +278,11 @@ GitHub Actions rebuilds the data, the holdout, the website and this README's res
 
 ## Limitations
 
-Two risky assets only: no international stocks before 1990, no commodities or gold with free long history. US stocks and Treasuries had an unusually good century, for model and benchmark alike. Monthly decisions miss intramonth falls (1987 is the model's worst crisis). The rule assumes trading at the month-end close on month-end data; in practice one trades a day later. Simulated futures resample the model's own record, so they assume the future looks like 1965-2026. Risk levels are illustrative, not a suitability assessment. Nothing here is investment advice.
+* Core holds two risky assets, and US stocks and Treasuries had an unusually good century, for model and benchmark alike.
+* The institutional lab starts in July 2000, when TIPS fund data begins. That gives a 12-year design period and a 14-year holdout, too short to separate a real Sharpe edge from luck.
+* Before November 2008, BlackRock's track is a reconstruction. Yale-style and All Weather-style are public recipes, not those institutions' real portfolios. Index-fund returns include each fund's fees.
+* Monthly decisions miss falls within a month (1987 is Core's worst crisis). The rules assume trading at the month-end close on month-end data; in practice one trades a day later.
+* Simulated futures resample the model's own record, so they assume the future looks like the past.
+* Risk levels are illustrative, not a suitability assessment. Nothing here is investment advice.
 
 **Author:** Yunhao (Cayden) Wan
