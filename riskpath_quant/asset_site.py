@@ -230,7 +230,7 @@ def main() -> None:
     design_top = grid.assign(gain=grid['sharpe_gain']).sort_values('gain', ascending=False)
     site = {
         'meta': {'model': 'v3', 'first': track_dates[0], 'last': track_dates[-1], 'months': len(track_dates),
-                 'data_first': h.index[0].strftime('%Y-%m'), 'as_of': as_of, 'first_out_of_sample': track_dates[0],
+                 'data_first': h.index[0].strftime('%Y-%m'), 'as_of': as_of, 'first_out_of_sample': HOLDOUT_START[:7],
                  'design_end': DESIGN_END[:7], 'holdout_start': HOLDOUT_START[:7], 'cash_now': r4(cash_now),
                  'backfilled_share': 0.0},
         'sleeves': {g: {'label': l, 'about': ab} for g, (l, ab) in SLEEVES.items()},
