@@ -1,0 +1,19 @@
+name: tmp vollab data
+on:
+  push:
+    branches: [tmp-vollab-data]
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.11'}
+      - run: pip install pandas yfinance
+      - run: python tmp_vollab/fetch.py
+      - run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -f tmp_vollab/data && git commit -m 'tmp data [skip ci]' && git push
