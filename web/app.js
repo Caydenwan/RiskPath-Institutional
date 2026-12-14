@@ -1,4 +1,4 @@
-// RiskPath front end: Overview, Plan, Model and Compare. Four models share one risk budget per level:
+// RiskPath front end: Overview, Plan, Model and Compare (institutions vs our rule). Four planner models share one risk budget per level:
 //   core         v3: US stocks (VTI) and 10-year Treasuries (IEF), trend and risk rules, T-bills (BIL) otherwise
 //   diversified  v4: VTI, VEA, IEF, TLT, GLD in equal risk, trend rule on each, inflation and fragility overlays
 //   parity       the same five assets in equal risk, always held
@@ -333,8 +333,22 @@ function periodRow(name, level) {
   const t = SITE.research.periods[name].table.find(r => r.level === level);
   return t;
 }
+function fillOverviewLab() {
+  loadLab().then(L => {
+    const el = $('#ov-lab-kpis'); if (!el) return;
+    const M = L.stats.holdout.matched, ids = L.institutions.map(x => x.id), n = ids.length;
+    const fall = ids.filter(i => M[i].ours.max_drawdown > M[i].inst.max_drawdown).length;
+    const ret = ids.filter(i => M[i].ours.cagr > M[i].inst.cagr).length;
+    const sig = ids.filter(i => M[i].ours.sharpe > M[i].inst.sharpe && M[i].p_sharpe < 0.10).length;
+    const gaps = ids.map(i => M[i].ours.max_drawdown - M[i].inst.max_drawdown);
+    el.innerHTML = `<div class="kpi"><span>Smaller biggest fall</span><strong>${fall} of ${n}</strong><small>by ${(100 * Math.min(...gaps)).toFixed(1)} to ${(100 * Math.max(...gaps)).toFixed(1)} points</small></div>
+      <div class="kpi"><span>Higher return</span><strong>${ret} of ${n}</strong><small>at the same or lower volatility</small></div>
+      <div class="kpi"><span>Statistically clear Sharpe win</span><strong>${sig} of ${n}</strong><small>p below 0.10, as the protocol requires</small></div>`;
+  }).catch(() => { const s = $('#ov-lab'); if (s) s.remove(); });
+}
 function renderOverview() {
   document.title = 'RiskPath: stocks, Treasuries and a risk budget sized for your goal';
+  setTimeout(fillOverviewLab, 0);
   const m = SITE.meta, R = SITE.research;
   const rows = [40, 60, 80].map(l => ({l, h: periodRow('holdout', l), f: periodRow('full', l)}));
   const cal = SITE.calibration, misses = cal.filter(c => c.below || c.above);
@@ -351,6 +365,11 @@ function renderOverview() {
     <div class="grid2">${MODELS.map(([k, name]) => `<a class="card tool" data-nav href="./?view=model&model=${k}"><span class="tag">${k === 'core' ? 'Default' : k === 'diversified' ? '6 funds' : k === 'parity' ? '6 funds, no signals' : 'Benchmark'}</span>
       <h3>${esc(name)}</h3><p>${esc(MODEL_ABOUT[k])}</p><em>Open →</em></a>`).join('')}</div>
     <p class="note"><a data-nav href="./?view=compare">Side-by-side comparison, and how RiskPath got here →</a></p></section>
+
+  <section class="section" id="ov-lab"><h2>Against BlackRock, Vanguard and Yale</h2>
+    <p class="sub">A separate test: the same trend and risk-budget idea on 13 asset classes, against real BlackRock and Vanguard allocation funds and the public Yale and All Weather recipes, at the same risk, 2013 to today. Rules frozen on 2000-2012 first.</p>
+    <div class="kpis" id="ov-lab-kpis"><div class="kpi"><span>Loading…</span><strong>–</strong></div></div>
+    <p class="note"><a data-nav href="./?view=compare">See the chart, the head-to-head table and what each one holds →</a></p></section>
 
   <section class="section"><h2>The Core model's holdout test: 2000 to ${esc(m.last)}</h2>
     <p class="sub">Nothing about the model was chosen with these years. Each row compares a risk level with its own static stock/Treasury mix, costs included.</p>
