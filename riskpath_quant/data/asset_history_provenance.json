@@ -1,5 +1,5 @@
 {
-  "retrieved_at_utc": "2026-12-10T16:26:23+00:00",
+  "retrieved_at_utc": "2026-12-14T16:14:35+00:00",
   "first_month": "1962-02-28",
   "last_month": "2026-10-31",
   "months": 777,
@@ -20,19 +20,19 @@
     },
     "DGS5": {
       "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DGS5",
-      "sha256": "817c04f28c40ae14690c55dd6c4f3972d0f1eefa695120473657e541b54ff269"
+      "sha256": "56a1833fffadb074cc8da9076491e3236292ecb09d2125a8f21d1fd949120e7f"
     },
     "DGS10": {
       "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DGS10",
-      "sha256": "e4bd4ce852e6c48d1e7e207351c6de788c6f4ea123f84b377e415b43bcd8aad7"
+      "sha256": "0df617f5e294491e0570275225e84ae67447dae5661ea7b314b04875ba85b2b7"
     },
     "DGS20": {
       "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DGS20",
-      "sha256": "743a00688ba8b43b4ac016138d4ea7da8eaa58207c3bfe678e0e153e9696b3aa"
+      "sha256": "070cbbc783927f5ae11a2215c7b8b719084f59be6429357a55b6407ac07bc372"
     },
     "DGS30": {
       "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DGS30",
-      "sha256": "7d91218e85f32ba3e312fe1b90cecc60a2d7407114507fe1cc8d5a189647d7fb"
+      "sha256": "74e83fed6c1e8bac4f8dec77edeabec77bf3e3d58c2b23333c22f133c52149d1"
     },
     "USREC": {
       "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=USREC",

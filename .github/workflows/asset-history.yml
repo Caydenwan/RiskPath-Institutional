@@ -12,6 +12,7 @@ on:
       - riskpath_quant/asset_model.py
       - riskpath_quant/asset_research.py
       - riskpath_quant/asset_site.py
+      - riskpath_quant/readme_results.py
       - .github/workflows/asset-history.yml
 permissions:
   contents: write
@@ -36,19 +37,21 @@ jobs:
         run: cd riskpath_quant && python asset_research.py holdout && python asset_research.py robustness
       - name: Website data and signal log
         run: cd riskpath_quant && python asset_site.py
+      - name: README results section
+        run: python riskpath_quant/readme_results.py
       - name: Commit derived history, results and website data
         shell: bash
         run: |
           set -euo pipefail
           git add riskpath_quant/data/asset_history.csv riskpath_quant/data/asset_phases.csv riskpath_quant/data/asset_history_provenance.json \
                   riskpath_quant/data/v3_signal_log.csv riskpath_quant/long_history_outputs/v3_research.json \
-                  riskpath_quant/long_history_outputs/v3_robustness.json web/data/site.json web/data/paths.bin
+                  riskpath_quant/long_history_outputs/v3_robustness.json web/data/site.json web/data/paths.bin README.md
           if git diff --cached --quiet; then
             echo 'No changes.'
           else
             git config user.name 'github-actions[bot]'
             git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-            git commit -m 'Refresh asset history, v3 holdout and website data [skip ci]'
+            git commit -m 'Refresh asset history, v3 holdout, website data and README results [skip ci]'
             git pull --rebase
             git push
           fi

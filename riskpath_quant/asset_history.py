@@ -21,7 +21,7 @@ Bond returns use the month-end yield of the daily series. FRED's monthly GS seri
 averages of daily yields; returns built from averages are smoothed and autocorrelated, which
 would flatter any trend rule, so they are not used.
 
-Each asset maps to a fund an investor can buy today (see ASSET_FUNDS in asset_model.py).
+Each asset maps to a fund an investor can buy today (see FUNDS in asset_site.py).
 
 Run (needs internet; GitHub Actions runs it in .github/workflows/asset-history.yml):
 
