@@ -568,7 +568,7 @@
  "all_variants_holdout": [
   {
    "label": "trend=none vol=1m tilt=0",
-   "holdout_sharpe_gain": 0.03269918817604882,
+   "holdout_sharpe_gain": 0.032699188176048846,
    "holdout_dd_ok": true
   },
   {
@@ -583,7 +583,7 @@
   },
   {
    "label": "trend=none vol=1m tilt=0.2 band=0.05",
-   "holdout_sharpe_gain": 1.2547465009441325e-05,
+   "holdout_sharpe_gain": 1.2547465009473044e-05,
    "holdout_dd_ok": true
   },
   {
@@ -593,132 +593,132 @@
   },
   {
    "label": "trend=none vol=3m tilt=0 band=0.05",
-   "holdout_sharpe_gain": 0.04183390521789098,
+   "holdout_sharpe_gain": 0.04183390521789101,
    "holdout_dd_ok": true
   },
   {
    "label": "trend=none vol=3m tilt=0.2",
-   "holdout_sharpe_gain": -0.002034810298461341,
+   "holdout_sharpe_gain": -0.002034810298461333,
    "holdout_dd_ok": true
   },
   {
    "label": "trend=none vol=3m tilt=0.2 band=0.05",
-   "holdout_sharpe_gain": 0.007025512825347421,
+   "holdout_sharpe_gain": 0.007025512825347476,
    "holdout_dd_ok": true
   },
   {
    "label": "trend=none vol=blend tilt=0",
-   "holdout_sharpe_gain": 0.03411062290056057,
+   "holdout_sharpe_gain": 0.034110622900560605,
    "holdout_dd_ok": true
   },
   {
    "label": "trend=none vol=blend tilt=0 band=0.05",
-   "holdout_sharpe_gain": 0.05099370776044722,
+   "holdout_sharpe_gain": 0.05099370776044719,
    "holdout_dd_ok": true
   },
   {
    "label": "trend=none vol=blend tilt=0.2",
-   "holdout_sharpe_gain": 0.021346157716216594,
+   "holdout_sharpe_gain": 0.021346157716216625,
    "holdout_dd_ok": true
   },
   {
    "label": "trend=none vol=blend tilt=0.2 band=0.05",
-   "holdout_sharpe_gain": 0.02869255894768507,
+   "holdout_sharpe_gain": 0.0286925589476851,
    "holdout_dd_ok": true
   },
   {
    "label": "trend=tsmom12 vol=none tilt=0",
-   "holdout_sharpe_gain": 0.082743414417874,
+   "holdout_sharpe_gain": 0.08274341441787401,
    "holdout_dd_ok": true
   },
   {
    "label": "trend=tsmom12 vol=none tilt=0 band=0.05",
-   "holdout_sharpe_gain": 0.08226034553204443,
+   "holdout_sharpe_gain": 0.08226034553204446,
    "holdout_dd_ok": true
   },
   {
    "label": "trend=tsmom12 vol=1m tilt=0",
-   "holdout_sharpe_gain": 0.1027130086760538,
+   "holdout_sharpe_gain": 0.10271300867605385,
    "holdout_dd_ok": true
   },
   {
    "label": "trend=tsmom12 vol=1m tilt=0 band=0.05",
-   "holdout_sharpe_gain": 0.10486648815246011,
+   "holdout_sharpe_gain": 0.10486648815246014,
    "holdout_dd_ok": true
   },
   {
    "label": "trend=tsmom12 vol=1m tilt=0.2",
-   "holdout_sharpe_gain": 0.11910220134828406,
+   "holdout_sharpe_gain": 0.11910220134828409,
    "holdout_dd_ok": true
   },
   {
    "label": "trend=tsmom12 vol=1m tilt=0.2 band=0.05",
-   "holdout_sharpe_gain": 0.11949838612647735,
+   "holdout_sharpe_gain": 0.11949838612647738,
    "holdout_dd_ok": true
   },
   {
    "label": "trend=tsmom12 vol=3m tilt=0",
-   "holdout_sharpe_gain": 0.0758917480064786,
+   "holdout_sharpe_gain": 0.07589174800647862,
    "holdout_dd_ok": true
   },
   {
    "label": "trend=tsmom12 vol=3m tilt=0 band=0.05",
-   "holdout_sharpe_gain": 0.07791906584093124,
+   "holdout_sharpe_gain": 0.07791906584093125,
    "holdout_dd_ok": true
   },
   {
    "label": "trend=tsmom12 vol=3m tilt=0.2",
-   "holdout_sharpe_gain": 0.09394342012176395,
+   "holdout_sharpe_gain": 0.09394342012176397,
    "holdout_dd_ok": true
   },
   {
    "label": "trend=tsmom12 vol=3m tilt=0.2 band=0.05",
-   "holdout_sharpe_gain": 0.09663684133323204,
+   "holdout_sharpe_gain": 0.09663684133323207,
    "holdout_dd_ok": true
   },
   {
    "label": "trend=tsmom12 vol=blend tilt=0",
-   "holdout_sharpe_gain": 0.09176767122131671,
+   "holdout_sharpe_gain": 0.09176767122131675,
    "holdout_dd_ok": true
   },
   {
    "label": "trend=tsmom12 vol=blend tilt=0 band=0.05",
-   "holdout_sharpe_gain": 0.09009648350499885,
+   "holdout_sharpe_gain": 0.09009648350499888,
    "holdout_dd_ok": true
   },
   {
    "label": "trend=tsmom12 vol=blend tilt=0.2",
-   "holdout_sharpe_gain": 0.12546183810424716,
+   "holdout_sharpe_gain": 0.1254618381042472,
    "holdout_dd_ok": true
   },
   {
    "label": "trend=tsmom12 vol=blend tilt=0.2 band=0.05",
-   "holdout_sharpe_gain": 0.1257811863809007,
+   "holdout_sharpe_gain": 0.12578118638090074,
    "holdout_dd_ok": true
   },
   {
    "label": "trend=tsmom12(stocks only) vol=none tilt=0",
-   "holdout_sharpe_gain": 0.05855869611962061,
+   "holdout_sharpe_gain": 0.05855869611962065,
    "holdout_dd_ok": false
   },
   {
    "label": "trend=tsmom12(stocks only) vol=none tilt=0 band=0.05",
-   "holdout_sharpe_gain": 0.07017231407090681,
+   "holdout_sharpe_gain": 0.07017231407090684,
    "holdout_dd_ok": false
   },
   {
    "label": "trend=tsmom12(stocks only) vol=1m tilt=0",
-   "holdout_sharpe_gain": 0.06832386701645385,
+   "holdout_sharpe_gain": 0.0683238670164539,
    "holdout_dd_ok": true
   },
   {
    "label": "trend=tsmom12(stocks only) vol=1m tilt=0 band=0.05",
-   "holdout_sharpe_gain": 0.07532074715885032,
+   "holdout_sharpe_gain": 0.07532074715885037,
    "holdout_dd_ok": true
   },
   {
    "label": "trend=tsmom12(stocks only) vol=1m tilt=0.2",
-   "holdout_sharpe_gain": 0.04918099113841,
+   "holdout_sharpe_gain": 0.04918099113841003,
    "holdout_dd_ok": false
   },
   {
@@ -728,17 +728,17 @@
   },
   {
    "label": "trend=tsmom12(stocks only) vol=3m tilt=0",
-   "holdout_sharpe_gain": 0.055557928767657534,
+   "holdout_sharpe_gain": 0.05555792876765758,
    "holdout_dd_ok": true
   },
   {
    "label": "trend=tsmom12(stocks only) vol=3m tilt=0 band=0.05",
-   "holdout_sharpe_gain": 0.06460471429430503,
+   "holdout_sharpe_gain": 0.06460471429430505,
    "holdout_dd_ok": true
   },
   {
    "label": "trend=tsmom12(stocks only) vol=3m tilt=0.2",
-   "holdout_sharpe_gain": 0.03994083078733673,
+   "holdout_sharpe_gain": 0.039940830787336755,
    "holdout_dd_ok": true
   },
   {
@@ -748,32 +748,32 @@
   },
   {
    "label": "trend=tsmom12(stocks only) vol=blend tilt=0",
-   "holdout_sharpe_gain": 0.0650220609853731,
+   "holdout_sharpe_gain": 0.06502206098537307,
    "holdout_dd_ok": true
   },
   {
    "label": "trend=tsmom12(stocks only) vol=blend tilt=0 band=0.05",
-   "holdout_sharpe_gain": 0.06736549399297621,
+   "holdout_sharpe_gain": 0.06736549399297624,
    "holdout_dd_ok": true
   },
   {
    "label": "trend=tsmom12(stocks only) vol=blend tilt=0.2",
-   "holdout_sharpe_gain": 0.062256082277182725,
+   "holdout_sharpe_gain": 0.06225608227718276,
    "holdout_dd_ok": false
   },
   {
    "label": "trend=tsmom12(stocks only) vol=blend tilt=0.2 band=0.05",
-   "holdout_sharpe_gain": 0.06269136825742436,
+   "holdout_sharpe_gain": 0.0626913682574244,
    "holdout_dd_ok": false
   },
   {
    "label": "trend=sma10 vol=none tilt=0",
-   "holdout_sharpe_gain": 0.06648463098996019,
+   "holdout_sharpe_gain": 0.06648463098996023,
    "holdout_dd_ok": true
   },
   {
    "label": "trend=sma10 vol=none tilt=0 band=0.05",
-   "holdout_sharpe_gain": 0.0741086122010092,
+   "holdout_sharpe_gain": 0.07410861220100921,
    "holdout_dd_ok": true
   },
   {
@@ -783,47 +783,47 @@
   },
   {
    "label": "trend=sma10 vol=1m tilt=0 band=0.05",
-   "holdout_sharpe_gain": 0.10635491241274116,
+   "holdout_sharpe_gain": 0.10635491241274118,
    "holdout_dd_ok": true
   },
   {
    "label": "trend=sma10 vol=1m tilt=0.2",
-   "holdout_sharpe_gain": 0.09379312872598254,
+   "holdout_sharpe_gain": 0.09379312872598257,
    "holdout_dd_ok": true
   },
   {
    "label": "trend=sma10 vol=1m tilt=0.2 band=0.05",
-   "holdout_sharpe_gain": 0.09412265443298727,
+   "holdout_sharpe_gain": 0.09412265443298731,
    "holdout_dd_ok": true
   },
   {
    "label": "trend=sma10 vol=3m tilt=0",
-   "holdout_sharpe_gain": 0.09726810620841696,
+   "holdout_sharpe_gain": 0.09726810620841699,
    "holdout_dd_ok": true
   },
   {
    "label": "trend=sma10 vol=3m tilt=0 band=0.05",
-   "holdout_sharpe_gain": 0.10248222241500468,
+   "holdout_sharpe_gain": 0.10248222241500471,
    "holdout_dd_ok": true
   },
   {
    "label": "trend=sma10 vol=3m tilt=0.2",
-   "holdout_sharpe_gain": 0.10578635055108994,
+   "holdout_sharpe_gain": 0.10578635055108997,
    "holdout_dd_ok": true
   },
   {
    "label": "trend=sma10 vol=3m tilt=0.2 band=0.05",
-   "holdout_sharpe_gain": 0.10831798190812368,
+   "holdout_sharpe_gain": 0.1083179819081237,
    "holdout_dd_ok": true
   },
   {
    "label": "trend=sma10 vol=blend tilt=0",
-   "holdout_sharpe_gain": 0.10046561056291214,
+   "holdout_sharpe_gain": 0.10046561056291216,
    "holdout_dd_ok": true
   },
   {
    "label": "trend=sma10 vol=blend tilt=0 band=0.05",
-   "holdout_sharpe_gain": 0.10585157006039972,
+   "holdout_sharpe_gain": 0.10585157006039976,
    "holdout_dd_ok": true
   },
   {
@@ -833,12 +833,12 @@
   },
   {
    "label": "trend=sma10 vol=blend tilt=0.2 band=0.05",
-   "holdout_sharpe_gain": 0.11288238491826862,
+   "holdout_sharpe_gain": 0.11288238491826863,
    "holdout_dd_ok": true
   },
   {
    "label": "trend=sma10(stocks only) vol=none tilt=0",
-   "holdout_sharpe_gain": 0.11781301259824259,
+   "holdout_sharpe_gain": 0.11781301259824262,
    "holdout_dd_ok": true
   },
   {
@@ -848,17 +848,17 @@
   },
   {
    "label": "trend=sma10(stocks only) vol=1m tilt=0",
-   "holdout_sharpe_gain": 0.12718117207304128,
+   "holdout_sharpe_gain": 0.1271811720730413,
    "holdout_dd_ok": true
   },
   {
    "label": "trend=sma10(stocks only) vol=1m tilt=0 band=0.05",
-   "holdout_sharpe_gain": 0.13388246490474567,
+   "holdout_sharpe_gain": 0.1338824649047457,
    "holdout_dd_ok": true
   },
   {
    "label": "trend=sma10(stocks only) vol=1m tilt=0.2",
-   "holdout_sharpe_gain": 0.08643806310837639,
+   "holdout_sharpe_gain": 0.08643806310837641,
    "holdout_dd_ok": true
   },
   {
@@ -868,12 +868,12 @@
   },
   {
    "label": "trend=sma10(stocks only) vol=3m tilt=0",
-   "holdout_sharpe_gain": 0.13243438417840842,
+   "holdout_sharpe_gain": 0.13243438417840844,
    "holdout_dd_ok": true
   },
   {
    "label": "trend=sma10(stocks only) vol=3m tilt=0 band=0.05",
-   "holdout_sharpe_gain": 0.1388519322203337,
+   "holdout_sharpe_gain": 0.13885193222033373,
    "holdout_dd_ok": true
   },
   {
@@ -883,12 +883,12 @@
   },
   {
    "label": "trend=sma10(stocks only) vol=3m tilt=0.2 band=0.05",
-   "holdout_sharpe_gain": 0.12177963159213426,
+   "holdout_sharpe_gain": 0.12177963159213427,
    "holdout_dd_ok": true
   },
   {
    "label": "trend=sma10(stocks only) vol=blend tilt=0",
-   "holdout_sharpe_gain": 0.13110818118474968,
+   "holdout_sharpe_gain": 0.1311081811847497,
    "holdout_dd_ok": true
   },
   {
@@ -898,12 +898,12 @@
   },
   {
    "label": "trend=sma10(stocks only) vol=blend tilt=0.2",
-   "holdout_sharpe_gain": 0.11607899541696233,
+   "holdout_sharpe_gain": 0.11607899541696236,
    "holdout_dd_ok": true
   },
   {
    "label": "trend=sma10(stocks only) vol=blend tilt=0.2 band=0.05",
-   "holdout_sharpe_gain": 0.11365231304818842,
+   "holdout_sharpe_gain": 0.11365231304818843,
    "holdout_dd_ok": true
   }
  ]
